@@ -174,6 +174,10 @@
   // ---------- קבוצה: הודעות לשלושתכם ----------
   const SEEN = 'ski-chat-seen';
   let draft = '';
+  let emojiOpen = false;
+  let reactFor = '';
+  const EMOJI = ['😂','🤣','😍','😎','🥶','😅','😴','🤦‍♂️','🤙','👍','👌','👏','🙏','💪','🔥','❤️','🎉','🥳','⛷️','🏂','🎿','❄️','🏔️','☃️','🌨️','☀️','🚡','🚗','✈️','🏨','🍕','🍝','🧀','🥐','☕','🍺','🍷','🍫','💶','💸','📸','🎥','⏰','📍','✅','❌','😮','😢'];
+  const QUICK = ['👍','😂','❤️','🔥','😮','🙏'];
   let lastCount = -1;
   const seenAt = () => { try { return Number(localStorage.getItem(SEEN)) || 0; } catch { return 0; } };
   const markSeen = () => { try { localStorage.setItem(SEEN, String(Date.now())); } catch { /* ריק */ } };
@@ -194,6 +198,8 @@
         ${showName ? `<b class="msg__by">${h.esc(m.by || 'מישהו')}</b>` : ''}
         ${m.photo ? `<a href="${h.esc(m.photo)}" target="_blank" rel="noopener"><img class="msg__img" src="${h.esc(m.photo)}" alt="" loading="lazy"></a>` : ''}
         ${m.text ? `<div class="msg__txt">${linkify(h, m.text)}</div>` : ''}
+        ${(() => { const rx = Object.entries(m.reactions || {}).filter(([, w]) => w && w.length); return rx.length ? `<div class="msg__rx">${rx.map(([e, w]) => `<button class="rx ${w.includes(me) ? 'rx--me' : ''}" data-rx="${h.esc(m.id)}" data-e="${h.esc(e)}" title="${h.esc(w.join(', '))}">${e}${w.length > 1 ? ' ' + w.length : ''}</button>`).join('')}</div>` : ''; })()}
+        ${reactFor === m.id ? `<div class="rx-bar">${QUICK.map(e => `<button data-rx="${h.esc(m.id)}" data-e="${e}">${e}</button>`).join('')}</div>` : ''}
         <small class="msg__time ltr">${h.esc(timeOf(m.created_at))}${mine ? ` · <button class="link-btn" data-chat-del="${h.esc(m.id)}">מחיקה</button>` : ''}</small>
       </div>`;
     }).join('');
@@ -210,9 +216,11 @@
       <div class="chat">${body || `<div class="empty" style="margin-top:14px"><b>עוד אין הודעות</b>מה שכותבים כאן מגיע לשלושתכם, עם התראה בטלפון.</div>`}</div>
       <form class="chat-bar" data-chat>
         <label class="icon-btn chat-bar__pic" aria-label="שליחת תמונה">${h.icon('camera')}<input type="file" accept="image/*" data-chat-pic hidden></label>
+        <button type="button" class="icon-btn chat-bar__emo ${emojiOpen ? 'on' : ''}" data-emo-toggle aria-label="אימוג'ים">🙂</button>
         <textarea data-keep data-chat-text rows="1" placeholder="${me ? 'כתוב הודעה לקבוצה' : 'קודם בחרו מי אתם בהגדרות'}" ${me ? '' : 'disabled'}>${h.esc(draft)}</textarea>
         <button class="btn btn--primary chat-bar__send" type="submit" aria-label="שליחה" ${me ? '' : 'disabled'}>שליחה</button>
-      </form>`;
+      </form>
+      ${emojiOpen ? `<div class="emoji-panel">${EMOJI.map(e => `<button type="button" data-emo="${e}">${e}</button>`).join('')}</div>` : ''}`;
   });
   window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/x/chat')) lastCount = -1; });
 
@@ -236,6 +244,8 @@
     window.__chatJumped = true;
     h0.render();
   }
+  // לחיצה על אימוג'י לא סוגרת את המקלדת
+  document.addEventListener('pointerdown', e => { if (e.target.closest('[data-emo]')) e.preventDefault(); });
   document.addEventListener('input', e => {
     const t = e.target.closest('[data-chat-text]');
     if (!t) return;
@@ -254,7 +264,7 @@
     if (!text) return;
     const btn = f.querySelector('.chat-bar__send');
     btn.disabled = true;
-    try { draft = ''; await sendChat({ text }); const t = document.querySelector('[data-chat-text]'); if (t) t.focus(); }
+    try { draft = ''; emojiOpen = false; await sendChat({ text }); const t = document.querySelector('[data-chat-text]'); if (t) t.focus(); }
     catch (err) { draft = text; h0.toast(err.message || 'ההודעה לא נשלחה'); btn.disabled = false; }
   });
 
@@ -266,6 +276,34 @@
       try { await h0.save('transfers', { from: s.from, to: s.to, amount: s.amount, currency: s.currency }); h0.render(); h0.toast('נרשם שההעברה בוצעה'); } catch (err) { h0.toast(err.message || 'לא נשמר'); }
       return;
     }
+    const tog = e.target.closest('[data-emo-toggle]');
+    if (tog) { emojiOpen = !emojiOpen; h0.render(); return; }
+    const emo = e.target.closest('[data-emo]');
+    if (emo) {
+      const t = document.querySelector('[data-chat-text]');
+      const at = t ? (t.selectionStart ?? draft.length) : draft.length;
+      draft = draft.slice(0, at) + emo.dataset.emo + draft.slice(at);
+      if (t) { t.value = draft; const c = at + emo.dataset.emo.length; t.setSelectionRange(c, c); }
+      return;
+    }
+    const rxb = e.target.closest('[data-rx]');
+    if (rxb) {
+      const m = (h0.rows.chat || []).find(x => x.id === rxb.dataset.rx);
+      const me = h0.me();
+      reactFor = '';
+      if (!m || !me) { h0.render(); return; }
+      const all = { ...(m.reactions || {}) };
+      for (const k of Object.keys(all)) all[k] = (all[k] || []).filter(w => w !== me); // תגובה אחת לכל אחד
+      const had = (m.reactions?.[rxb.dataset.e] || []).includes(me);
+      if (!had) all[rxb.dataset.e] = [...(all[rxb.dataset.e] || []), me];
+      for (const k of Object.keys(all)) if (!all[k].length) delete all[k];
+      try { await h0.save('chat', { ...m, reactions: all }); } catch (err) { h0.toast(err.message || 'לא נשמר'); }
+      h0.render();
+      return;
+    }
+    const bubble = e.target.closest('.msg');
+    if (bubble && !e.target.closest('a,button')) { reactFor = reactFor === bubble.dataset.id ? '' : bubble.dataset.id; h0.render(); return; }
+    if (reactFor && location.hash.startsWith('#/x/chat')) { reactFor = ''; h0.render(); }
     const del = e.target.closest('[data-chat-del]');
     if (del) {
       const row = (h0.rows.chat || []).find(m => m.id === del.dataset.chatDel);

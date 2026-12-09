@@ -468,3 +468,17 @@ button.status.cycle { border: 0; cursor: pointer; min-height: 36px; padding: 0 1
 .chat-bar textarea { flex: 1; min-height: 44px; max-height: 140px; resize: none; padding: 11px 14px; border-radius: 22px; border: 1.5px solid var(--line); background: var(--surface, #fff); font: inherit; font-size: 16px; color: inherit; }
 .chat-bar__send { min-height: 44px; border-radius: 22px; }
 .chat-bar__pic { flex: none; cursor: pointer; }
+/* אימוג'ים ותגובות */
+.chat-bar__emo { flex: none; font-size: 22px; line-height: 1; }
+.chat-bar__emo.on { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.emoji-panel { position: fixed; z-index: 29; left: 0; right: 0; bottom: calc(128px + env(safe-area-inset-bottom)); max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; padding: 8px; max-height: 34vh; overflow-y: auto; background: var(--bg); border-top: 1px solid var(--line); box-shadow: 0 -8px 20px rgba(0,0,0,.08); }
+.emoji-panel button { font-size: 26px; padding: 6px 0; border-radius: 10px; background: none; border: 0; cursor: pointer; }
+.emoji-panel button:active { background: var(--line); }
+.chat:has(+ .chat-bar + .emoji-panel) { padding-bottom: 330px; }
+.msg { cursor: pointer; }
+.msg__rx { display: flex; flex-wrap: wrap; gap: 4px; }
+.rx { font-size: 14px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; }
+.rx--me { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 25%, var(--bg)); }
+.rx-bar { display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: var(--bg); box-shadow: 0 4px 14px rgba(0,0,0,.15); width: max-content; }
+.rx-bar button { font-size: 24px; padding: 2px 5px; background: none; border: 0; cursor: pointer; border-radius: 999px; }
+.rx-bar button:active { background: var(--line); }
