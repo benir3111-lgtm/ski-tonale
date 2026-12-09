@@ -96,6 +96,7 @@
   }
   async function isOn() { const s = await currentSub(); return Boolean(s && Notification.permission === 'granted'); }
   async function enable() {
+    lsSet(HIDE_KEY, '1');
     if (!h.me()) { h.toast('קודם בחרו מי אתם בהגדרות'); return; }
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') { h.toast('ההתראות לא אושרו. אפשר לאשר אותן בהגדרות של הטלפון.'); return; }
@@ -163,7 +164,7 @@
     }
     const home = hash === '#/' || hash === '#' || hash === '';
     if (home && !root.querySelector('.push-banner') && !lsGet(HIDE_KEY)) {
-      const show = supported ? !(await isOn()) : (isIOS && !standalone);
+      const show = supported ? Notification.permission === 'default' : (isIOS && !standalone);
       if (!show || root.querySelector('.push-banner')) return;
       const sec = document.createElement('section');
       sec.className = 'card push-banner';
@@ -176,10 +177,22 @@
   new MutationObserver(() => { decorate(); }).observe(app, { childList: true });
   decorate();
   setTimeout(syncWho, 3000);
+  // אם כבר אישרו פעם אחת, מחדשים את החיבור בשקט בלי לשאול שוב
+  setTimeout(async () => {
+    try {
+      if (!supported || Notification.permission !== 'granted' || !h.me()) return;
+      lsSet(HIDE_KEY, '1');
+      const reg = await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID_PUBLIC) }));
+      const j = sub.toJSON();
+      if (!subs().some(r => r.endpoint === j.endpoint)) await h.save(SUBS, { endpoint: j.endpoint, keys: j.keys, who: h.me(), device: device() });
+    } catch { /* ריק */ }
+  }, 4000);
 
   app.addEventListener('click', async e => {
     const b = e.target.closest('[data-push]');
     if (!b) return;
+    lsSet(HIDE_KEY, '1');
     if (b.dataset.push === 'later') { lsSet(HIDE_KEY, '1'); b.closest('.push-banner')?.remove(); return; }
     b.disabled = true;
     try {
