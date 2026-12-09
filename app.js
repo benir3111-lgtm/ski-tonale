@@ -13,6 +13,7 @@
   const KEY_STORE = 'ski-trip-key:' + BP.id;
   const ME_STORE = 'ski-trip-me:' + BP.id;
   let tripSecret = '';
+  let silent = false; // בזמן הזריעה הראשונה לא שולחים התראות
   let tripCode = '';
   const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* ריק */ } };
@@ -158,13 +159,17 @@
         const { error } = await sb.rpc('ski_save', { secret: tripSecret, p_id: id, p_tbl: tableId, p_data: data });
         if (error) throw new Error('השמירה נכשלה. בדקו את החיבור לאינטרנט.');
       }
+      const before = existing ? { ...existing } : null;
       if (existing) Object.assign(existing, clean); else list.unshift(clean);
+      if (LIVE && !silent) window.dispatchEvent(new CustomEvent('trip:change', { detail: { table: tableId, op: before ? 'edit' : 'add', row: clean, old: before } }));
       if (!LIVE && !Demo.persist()) throw new Error('הדפדפן לא הצליח לשמור. אולי התמונה גדולה מדי.');
       return clean;
     },
     async remove(tableId, id) {
       if (LIVE) { const { error } = await sb.rpc('ski_delete', { secret: tripSecret, p_id: id }); if (error) throw new Error('המחיקה נכשלה. בדקו את החיבור.'); }
+      const gone = (DB.rows[tableId] || []).find(r => r.id === id);
       DB.rows[tableId] = (DB.rows[tableId] || []).filter(r => r.id !== id);
+      if (LIVE && !silent && gone) window.dispatchEvent(new CustomEvent('trip:change', { detail: { table: tableId, op: 'delete', row: gone, old: gone } }));
       if (!LIVE) Demo.persist();
     },
     async saveSettings(patch) {
@@ -523,6 +528,7 @@
     top: (title, sub, back) => topHtml(title, sub, back),
     save: (tableId, row) => api.save(tableId, row),
     upload: (file, kind) => api.uploadPhoto(file, kind),
+    get secret() { return tripSecret; },
     live: LIVE,
     remove: (tableId, id) => api.remove(tableId, id),
     toast: (text, undo) => toast(text, undo),
@@ -586,7 +592,7 @@
     if (!el) return;
     const d = el.dataset;
     if (d.filter !== undefined) { ui.filter[d.filter] = d.v; render(); return; }
-    if (d.me) { lsSet(ME_STORE, d.me); render(); toast(`שלום ${d.me}`); return; }
+    if (d.me) { lsSet(ME_STORE, d.me); render(); toast(`שלום ${d.me}`); window.dispatchEvent(new Event('trip:me')); return; }
     if (d.cycle) {
       e.preventDefault(); e.stopPropagation();
       const t = T(d.cycle); const r = DB.rows[t.id].find(x => x.id === d.id); const sf = statusField(t);
@@ -713,8 +719,9 @@
   function seedLive() {
     const out = seedRows();
     const tasks = [];
+    silent = true;
     for (const t of BP.tables) for (const r of out[t.id] || []) if (!r._sample) { const { _sample, ...row } = r; tasks.push(api.save(t.id, row)); }
-    return Promise.all(tasks);
+    return Promise.all(tasks).finally(() => { silent = false; });
   }
   async function loadLive(first) {
     const { data: recs, error } = await sb.rpc('ski_list', { secret: tripSecret });
