@@ -170,12 +170,106 @@
       <a class="fab" href="#/t/memories/new">${h.icon('camera')}תמונה או סרטון</a>`;
   });
 
+
+  // ---------- קבוצה: הודעות לשלושתכם ----------
+  const SEEN = 'ski-chat-seen';
+  let draft = '';
+  let lastCount = -1;
+  const seenAt = () => { try { return Number(localStorage.getItem(SEEN)) || 0; } catch { return 0; } };
+  const markSeen = () => { try { localStorage.setItem(SEEN, String(Date.now())); } catch { /* ריק */ } };
+  const timeOf = d => { const x = new Date(d); return isNaN(x) ? '' : x.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }); };
+  const dayTitle = d => { const k = isoDay(d); const t = isoDay(new Date()); const y = isoDay(new Date(Date.now() - DAY)); return k === t ? 'היום' : k === y ? 'אתמול' : shortDate(k); };
+  const linkify = (h, t) => h.esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener" class="inline-link">$1</a>').replace(/\n/g, '<br>');
+  L.view('chat', (params, h) => {
+    const me = h.me();
+    const msgs = [...(h.rows.chat || [])].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+    let prevDay = '', prevBy = '';
+    const body = msgs.map(m => {
+      const d = isoDay(m.created_at);
+      const sep = d !== prevDay ? `<div class="chat-day"><span>${h.esc(dayTitle(m.created_at))}</span></div>` : '';
+      const mine = m.by === me;
+      const showName = !mine && (sep || prevBy !== m.by);
+      prevDay = d; prevBy = m.by;
+      return `${sep}<div class="msg ${mine ? 'msg--me' : ''}" data-id="${h.esc(m.id)}">
+        ${showName ? `<b class="msg__by">${h.esc(m.by || 'מישהו')}</b>` : ''}
+        ${m.photo ? `<a href="${h.esc(m.photo)}" target="_blank" rel="noopener"><img class="msg__img" src="${h.esc(m.photo)}" alt="" loading="lazy"></a>` : ''}
+        ${m.text ? `<div class="msg__txt">${linkify(h, m.text)}</div>` : ''}
+        <small class="msg__time ltr">${h.esc(timeOf(m.created_at))}${mine ? ` · <button class="link-btn" data-chat-del="${h.esc(m.id)}">מחיקה</button>` : ''}</small>
+      </div>`;
+    }).join('');
+    markSeen();
+    const isNew = msgs.length !== lastCount;
+    const first = lastCount === -1;
+    lastCount = msgs.length;
+    setTimeout(() => {
+      const nearBottom = window.innerHeight + window.scrollY > document.body.scrollHeight - 260;
+      if (first || (isNew && nearBottom) || window.__chatJumped) { window.scrollTo(0, document.body.scrollHeight); window.__chatJumped = false; }
+      decorateNav();
+    }, 0);
+    return `${h.top('הקבוצה', h.people.join(' · '))}
+      <div class="chat">${body || `<div class="empty" style="margin-top:14px"><b>עוד אין הודעות</b>מה שכותבים כאן מגיע לשלושתכם, עם התראה בטלפון.</div>`}</div>
+      <form class="chat-bar" data-chat>
+        <label class="icon-btn chat-bar__pic" aria-label="שליחת תמונה">${h.icon('camera')}<input type="file" accept="image/*" data-chat-pic hidden></label>
+        <textarea data-keep data-chat-text rows="1" placeholder="${me ? 'כתוב הודעה לקבוצה' : 'קודם בחרו מי אתם בהגדרות'}" ${me ? '' : 'disabled'}>${h.esc(draft)}</textarea>
+        <button class="btn btn--primary chat-bar__send" type="submit" aria-label="שליחה" ${me ? '' : 'disabled'}>שליחה</button>
+      </form>`;
+  });
+  window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/x/chat')) lastCount = -1; });
+
+  // נקודה אדומה בניווט כשיש הודעות חדשות מהחברים
+  function decorateNav() {
+    const a = document.querySelector('.nav a[href="#/x/chat"]');
+    if (!a) return;
+    const me = h0.me();
+    const seen = seenAt();
+    const n = location.hash.startsWith('#/x/chat') ? 0 : (h0.rows.chat || []).filter(m => m.by !== me && new Date(m.created_at).getTime() > seen).length;
+    let dot = a.querySelector('.nav-dot');
+    if (!n) { if (dot) dot.remove(); return; }
+    if (!dot) { dot = document.createElement('i'); dot.className = 'nav-dot'; a.append(dot); }
+    dot.textContent = n > 9 ? '9+' : String(n);
+  }
+  new MutationObserver(decorateNav).observe(document.getElementById('app'), { childList: true });
+  window.addEventListener('trip:refresh', decorateNav);
+
+  async function sendChat(data) {
+    await h0.save('chat', { by: h0.me() || '', ...data });
+    window.__chatJumped = true;
+    h0.render();
+  }
+  document.addEventListener('input', e => {
+    const t = e.target.closest('[data-chat-text]');
+    if (!t) return;
+    draft = t.value;
+    t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px';
+  });
+  document.addEventListener('keydown', e => {
+    const t = e.target.closest('[data-chat-text]');
+    if (t && e.key === 'Enter' && !e.shiftKey && !/android|iphone|ipad/i.test(navigator.userAgent)) { e.preventDefault(); t.form.requestSubmit(); }
+  });
+  document.addEventListener('submit', async e => {
+    const f = e.target.closest('[data-chat]');
+    if (!f) return;
+    e.preventDefault();
+    const text = draft.trim();
+    if (!text) return;
+    const btn = f.querySelector('.chat-bar__send');
+    btn.disabled = true;
+    try { draft = ''; await sendChat({ text }); const t = document.querySelector('[data-chat-text]'); if (t) t.focus(); }
+    catch (err) { draft = text; h0.toast(err.message || 'ההודעה לא נשלחה'); btn.disabled = false; }
+  });
+
   // ---------- אירועים ----------
   document.addEventListener('click', async e => {
     const paid = e.target.closest('[data-paid]');
     if (paid) {
       const s = JSON.parse(paid.dataset.paid);
       try { await h0.save('transfers', { from: s.from, to: s.to, amount: s.amount, currency: s.currency }); h0.render(); h0.toast('נרשם שההעברה בוצעה'); } catch (err) { h0.toast(err.message || 'לא נשמר'); }
+      return;
+    }
+    const del = e.target.closest('[data-chat-del]');
+    if (del) {
+      const row = (h0.rows.chat || []).find(m => m.id === del.dataset.chatDel);
+      try { await h0.remove('chat', del.dataset.chatDel); h0.render(); h0.toast('ההודעה נמחקה', async () => { await h0.save('chat', row); h0.render(); }); } catch (err) { h0.toast(err.message || 'לא נמחק'); }
       return;
     }
     const un = e.target.closest('[data-unpay]');
@@ -185,6 +279,13 @@
     }
   });
   document.addEventListener('change', async e => {
+    const pic = e.target.closest('[data-chat-pic]');
+    if (pic && pic.files.length) {
+      h0.toast('שולח תמונה...');
+      try { const url = await h0.upload(pic.files[0], 'photo'); const text = draft.trim(); draft = ''; await sendChat({ photo: url, text }); }
+      catch (err) { h0.toast(err.message || 'התמונה לא נשלחה'); }
+      return;
+    }
     const inp = e.target.closest('[data-many]');
     if (!inp || !inp.files.length) return;
     const files = [...inp.files];

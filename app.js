@@ -744,20 +744,21 @@
   }
   async function tripOk() { const { data } = await sb.rpc('ski_trip_ok', { code: tripCode }); return Boolean(data); }
   let pollTimer;
+  let lastPoll = Date.now();
   function startPolling() {
     const tick = async () => {
       if (document.hidden) return;
       const { parts } = parseRoute();
-      const editing = parts[2] === 'new' || parts[3] === 'edit' || root.querySelector('input:focus, textarea:focus');
+      const editing = parts[2] === 'new' || parts[3] === 'edit' || root.querySelector('input:focus:not([data-keep]), textarea:focus:not([data-keep])');
       if (editing) return;
       try {
         const before = JSON.stringify(DB.rows);
         await loadLive(false);
-        if (JSON.stringify(DB.rows) !== before) { const y = window.scrollY; render(); window.scrollTo(0, y); }
+        if (JSON.stringify(DB.rows) !== before) { const y = window.scrollY; const keep = root.querySelector('[data-keep]:focus'); render(); window.scrollTo(0, y); if (keep) { const n = root.querySelector('[data-keep]'); if (n) n.focus(); } window.dispatchEvent(new Event('trip:refresh')); }
       } catch { /* ננסה שוב בפעם הבאה */ }
     };
     clearInterval(pollTimer);
-    pollTimer = setInterval(tick, 12000);
+    pollTimer = setInterval(() => { if (location.hash.startsWith('#/x/chat') || Date.now() - lastPoll > 11000) { lastPoll = Date.now(); tick(); } }, 4000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
   }
 

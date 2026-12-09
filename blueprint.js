@@ -86,6 +86,7 @@ window.BLUEPRINT = {
   ],
 
   extraNav: [
+    { view: 'chat', label: 'קבוצה', icon: 'chat' },
     { view: 'balance', label: 'חשבון', icon: 'chart' },
     { view: 'album', label: 'תיעוד', icon: 'camera' }
   ],

@@ -28,6 +28,11 @@
   function describe(e) {
     const by = h.me() || 'מישהו';
     const r = e.row || {};
+    if (e.table === 'chat') {
+      if (e.op !== 'add') return null;
+      const txt = r.text ? String(r.text).replace(/\s+/g, ' ').slice(0, 140) : '';
+      return { title: `${by} בקבוצה`, body: r.photo ? (txt ? 'תמונה: ' + txt : 'שלח תמונה') : txt, url: './#/x/chat', tag: 'chat', chat: true };
+    }
     if (e.table === 'transfers') {
       return { body: `${r.from} ${e.op === 'delete' ? 'ביטל העברה של' : 'העביר ל' + r.to} ${h.money(r.amount, r.currency)}`, url: './#/x/balance', tag: 'balance' };
     }
@@ -74,6 +79,7 @@
     }
     const m = describe(e);
     if (!m) return;
+    if (m.chat) { const { chat, ...msg } = m; post({ by: h.me(), ...msg }).catch(() => {}); return; }
     queue.push(m);
     clearTimeout(timer);
     timer = setTimeout(flush, 6000);
