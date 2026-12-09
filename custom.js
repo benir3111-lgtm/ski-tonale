@@ -192,7 +192,7 @@
       const d = isoDay(m.created_at);
       const sep = d !== prevDay ? `<div class="chat-day"><span>${h.esc(dayTitle(m.created_at))}</span></div>` : '';
       const mine = m.by === me;
-      const showName = !mine && (sep || prevBy !== m.by);
+      const showName = true; // השם מופיע על כל הודעה
       prevDay = d; prevBy = m.by;
       return `${sep}<div class="msg ${mine ? 'msg--me' : ''}" data-id="${h.esc(m.id)}">
         ${showName ? `<b class="msg__by">${h.esc(m.by || 'מישהו')}</b>` : ''}

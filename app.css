@@ -482,3 +482,5 @@ button.status.cycle { border: 0; cursor: pointer; min-height: 36px; padding: 0 1
 .rx-bar { display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: var(--bg); box-shadow: 0 4px 14px rgba(0,0,0,.15); width: max-content; }
 .rx-bar button { font-size: 24px; padding: 2px 5px; background: none; border: 0; cursor: pointer; border-radius: 999px; }
 .rx-bar button:active { background: var(--line); }
+.msg--me .msg__by { color: var(--ink, inherit); opacity: .75; }
+.msg__by { font-weight: 800; }
