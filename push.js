@@ -68,6 +68,10 @@
   window.addEventListener('trip:change', ev => {
     const e = ev.detail || {};
     if (SKIP.has(e.table)) return;
+    if (e.op === 'edit' && e.old) {
+      const strip = o => { const { updated_at, created_at, _sample, ...rest } = o || {}; return JSON.stringify(Object.keys(rest).sort().map(k => [k, rest[k] ?? ''])); };
+      if (strip(e.old) === strip(e.row)) return; // נשמר בלי שינוי אמיתי
+    }
     const m = describe(e);
     if (!m) return;
     queue.push(m);
