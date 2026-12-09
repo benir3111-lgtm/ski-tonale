@@ -1,0 +1,206 @@
+// מסכים מיוחדים לטיול: בית, חשבון (מי חייב למי), ואלבום התיעוד.
+(function () {
+  const L = window.LazyApp;
+  if (!L) return;
+  const h0 = L.helpers;
+  const CURS = ['€', '₪'];
+  const DAY = 864e5;
+
+  const isoDay = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+  const parseDay = s => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
+  const shortDate = s => parseDay(s).toLocaleDateString('he-IL', { weekday: 'short', day: 'numeric', month: 'numeric' });
+
+  function tripState(trip) {
+    const from = parseDay(trip.from), to = parseDay(trip.to);
+    const today = parseDay(isoDay(new Date()));
+    const total = Math.round((to - from) / DAY) + 1;
+    const until = Math.round((from - today) / DAY);
+    if (until > 0) return { phase: 'before', big: String(until), label: until === 1 ? 'יום לטונלה. מחר טסים!' : 'ימים לטונלה', total };
+    const day = Math.round((today - from) / DAY) + 1;
+    if (day <= total) return { phase: 'during', big: `${day}/${total}`, label: day === total ? 'היום האחרון. תיהנו מכל ירידה' : `יום ${day} מתוך ${total} בטיול`, total };
+    return { phase: 'after', big: String(total), label: 'ימים של טיול. איזה טיול היה', total };
+  }
+
+  // ---------- חישוב החשבון ----------
+  function balances(h) {
+    const P = h.people;
+    const ex = h.rows.expenses || [];
+    const tr = h.rows.transfers || [];
+    const out = {};
+    for (const c of CURS) {
+      const paid = Object.fromEntries(P.map(p => [p, 0]));
+      const net = Object.fromEntries(P.map(p => [p, 0]));
+      const personal = Object.fromEntries(P.map(p => [p, 0]));
+      let total = 0;
+      for (const e of ex) {
+        if ((e.currency || '€') !== c) continue;
+        const a = +e.amount || 0;
+        if (!a || !P.includes(e.payer)) continue;
+        if (e.split === 'הוצאה אישית') { personal[e.payer] += a; continue; }
+        total += a;
+        paid[e.payer] += a;
+      }
+      const share = total / P.length;
+      for (const p of P) net[p] = paid[p] - share;
+      for (const t of tr) {
+        if ((t.currency || '€') !== c || !P.includes(t.from) || !P.includes(t.to)) continue;
+        net[t.from] += +t.amount || 0;
+        net[t.to] -= +t.amount || 0;
+      }
+      out[c] = { total, share, paid, net, personal, settle: settle(net) };
+    }
+    return out;
+  }
+  function settle(net) {
+    const owe = Object.entries(net).filter(([, v]) => v < -0.5).map(([p, v]) => ({ p, v: -v })).sort((a, b) => b.v - a.v);
+    const get = Object.entries(net).filter(([, v]) => v > 0.5).map(([p, v]) => ({ p, v })).sort((a, b) => b.v - a.v);
+    const res = [];
+    let i = 0, j = 0;
+    while (i < owe.length && j < get.length) {
+      const x = Math.min(owe[i].v, get[j].v);
+      res.push({ from: owe[i].p, to: get[j].p, amount: Math.round(x * 100) / 100 });
+      owe[i].v -= x; get[j].v -= x;
+      if (owe[i].v < 0.5) i++;
+      if (get[j].v < 0.5) j++;
+    }
+    return res;
+  }
+  function myLine(h, b) {
+    const me = h.me();
+    if (!me) return { text: 'בחרו מי אתם בהגדרות', tone: '' };
+    const parts = CURS.map(c => ({ c, v: b[c].net[me] || 0 })).filter(x => Math.abs(x.v) >= 0.5);
+    if (!parts.length) return { text: 'אתה מאוזן. אף אחד לא חייב לך ואתה לא חייב לאף אחד', tone: 'ok', short: 'מאוזן' };
+    const get = parts.filter(x => x.v > 0).map(x => h.money(x.v, x.c));
+    const owe = parts.filter(x => x.v < 0).map(x => h.money(-x.v, x.c));
+    return {
+      text: [get.length ? `מגיע לך ${get.join(' + ')}` : '', owe.length ? `אתה חייב ${owe.join(' + ')}` : ''].filter(Boolean).join(' · '),
+      tone: owe.length ? 'owe' : 'get',
+      short: get.length && !owe.length ? `+${get.join(' ')}` : owe.length && !get.length ? `-${owe.join(' ')}` : 'פתוח'
+    };
+  }
+
+  // ---------- בית ----------
+  L.view('home', (params, h) => {
+    const st = tripState(h.trip);
+    const me = h.me();
+    const tasks = h.rows.tasks || [];
+    const sfT = h.statusField(h.table('tasks'));
+    const open = tasks.filter(t => !h.isDone(sfT, t.status));
+    const gear = h.rows.gear || [];
+    const sfG = h.statusField(h.table('gear'));
+    const packed = gear.filter(g => h.isDone(sfG, g.status)).length;
+    const needBuy = gear.filter(g => g.status === 'צריך').length;
+    const b = balances(h);
+    const mine = myLine(h, b);
+    const totals = CURS.filter(c => b[c].total).map(c => h.money(b[c].total, c)).join(' + ') || h.money(0, '€');
+    const next = open.filter(t => t.due).sort((a, c) => new Date(a.due) - new Date(c.due)).slice(0, 3);
+    const noDate = open.filter(t => !t.due).slice(0, Math.max(0, 4 - next.length));
+    const mem = [...(h.rows.memories || [])].sort((a, c) => new Date(c.created_at) - new Date(a.created_at)).slice(0, 6);
+    const tT = h.table('tasks');
+    return `${h.top(h.settings.name || 'טונלה 2026')}
+      <section class="hero-trip card">
+        <p class="hero-trip__kicker">${me ? `היי ${h.esc(me)} · ` : ''}${h.esc(h.trip.place)} · <span class="ltr">${parseDay(h.trip.from).getDate()}–${parseDay(h.trip.to).getDate()}.${parseDay(h.trip.to).getMonth() + 1}</span></p>
+        <div class="hero-trip__big"><b>${h.esc(st.big)}</b><span>${h.esc(st.label)}</span></div>
+        <p class="hero-trip__who">${h.people.map(p => `<span class="${p === me ? 'on' : ''}">${h.esc(p)}</span>`).join('')}</p>
+      </section>
+      <div class="kpis">
+        <a class="kpi" href="#/x/balance"><b class="ltr ${mine.tone === 'owe' ? 'neg' : mine.tone === 'get' ? 'pos' : ''}">${h.esc(mine.short || '—')}</b><span>המצב שלי בחשבון</span></a>
+        <a class="kpi" href="#/t/expenses"><b class="ltr">${h.esc(totals)}</b><span>הוצאות משותפות</span></a>
+        <a class="kpi" href="#/t/tasks"><b>${open.length}</b><span>משימות פתוחות</span></a>
+        <a class="kpi" href="#/t/gear"><b>${packed}/${gear.length}</b><span>${needBuy ? `ארוזים · ${needBuy} עוד צריך` : 'ארוזים'}</span></a>
+      </div>
+      <div class="quick">
+        <a class="chip-btn" href="#/t/expenses/new">${h.icon('plus')}הוצאה</a>
+        <a class="chip-btn" href="#/t/memories/new">${h.icon('camera')}תמונה</a>
+        <a class="chip-btn" href="#/t/gear/new">${h.icon('plus')}פריט לציוד</a>
+        <a class="chip-btn" href="#/t/tasks/new">${h.icon('plus')}משימה</a>
+        <a class="chip-btn" href="#/t/docs">${h.icon('file')}מסמכים</a>
+      </div>
+      <section class="section"><div class="section__head"><h2>מה עוד פתוח</h2><a href="#/t/tasks">הכל</a></div>
+        <div class="list">${next.concat(noDate).length ? next.concat(noDate).map(r => h.itemHtml(tT, r)).join('') : `<div class="empty"><b>הכל סגור</b>אין משימות פתוחות. נשאר רק לגלוש.</div>`}</div></section>
+      <section class="section"><div class="section__head"><h2>תיעוד אחרון</h2><a href="#/x/album">לאלבום</a></div>
+        ${mem.length ? `<div class="album album--strip">${mem.map(m => `<a class="tile" href="#/t/memories/${h.esc(m.id)}">${tile(h, m)}</a>`).join('')}</div>`
+          : `<div class="empty"><b>עוד אין תמונות</b>כל תמונה וסרטון מהטיול יופיעו כאן, אצל שלושתכם.<div class="btn-row" style="justify-content:center"><a class="btn btn--primary" href="#/t/memories/new">${h.icon('camera')}העלאת תמונה ראשונה</a></div></div>`}
+      </section>
+      <a class="fab" href="#/t/expenses/new">${h.icon('plus')}הוצאה חדשה</a>`;
+  });
+
+  // ---------- חשבון ----------
+  L.view('balance', (params, h) => {
+    const b = balances(h);
+    const mine = myLine(h, b);
+    const any = CURS.some(c => b[c].total || Object.values(b[c].net).some(v => Math.abs(v) >= 0.5));
+    const tr = [...(h.rows.transfers || [])].sort((a, c) => new Date(c.created_at) - new Date(a.created_at));
+    const blocks = CURS.filter(c => b[c].total || b[c].settle.length || Object.values(b[c].personal).some(Boolean)).map(c => {
+      const x = b[c];
+      return `<section class="card set">
+        <h3>${c === '€' ? 'ביורו' : 'בשקלים'}</h3>
+        <div class="bal-sum"><div><small>סך הכל משותף</small><b class="ltr">${h.esc(h.money(x.total, c))}</b></div><div><small>לכל אחד</small><b class="ltr">${h.esc(h.money(Math.round(x.share * 100) / 100, c))}</b></div></div>
+        <div class="bal-people">${h.people.map(p => { const n = x.net[p]; return `<div class="bal-row"><b>${h.esc(p)}</b><small>שילם ${h.esc(h.money(x.paid[p], c))}${x.personal[p] ? ` · אישי ${h.esc(h.money(x.personal[p], c))}` : ''}</small><span class="ltr ${n >= 0.5 ? 'pos' : n <= -0.5 ? 'neg' : ''}">${Math.abs(n) < 0.5 ? 'מאוזן' : (n > 0 ? '+' : '-') + h.money(Math.abs(Math.round(n * 100) / 100), c)}</span></div>`; }).join('')}</div>
+        ${x.settle.length ? `<h3 style="margin-top:6px">מי מעביר למי</h3>${x.settle.map(s => `<div class="settle"><span><b>${h.esc(s.from)}</b> מעביר ל<b>${h.esc(s.to)}</b></span><b class="ltr">${h.esc(h.money(s.amount, c))}</b><button class="btn btn--ghost btn--sm" data-paid='${h.esc(JSON.stringify({ ...s, currency: c }))}'>${h.icon('check')}הועבר</button></div>`).join('')}` : `<p class="muted">${x.total ? 'הכל סגור במטבע הזה. אף אחד לא חייב לאף אחד.' : ''}</p>`}
+      </section>`;
+    }).join('');
+    return `${h.top('חשבון', 'הכל מתחלק שווה בשווה')}
+      <section class="card mine mine--${mine.tone}"><small>המצב שלך</small><b>${h.esc(mine.text)}</b></section>
+      ${any ? blocks : `<div class="empty" style="margin-top:14px"><b>עוד אין הוצאות</b>כל הוצאה שמישהו מוסיף נכנסת לחשבון, ופה רואים מי חייב למי.<div class="btn-row" style="justify-content:center"><a class="btn btn--primary" href="#/t/expenses/new">${h.icon('plus')}הוצאה ראשונה</a></div></div>`}
+      ${tr.length ? `<section class="section"><div class="section__head"><h2>העברות שבוצעו</h2></div><div class="list">${tr.map(t => `<div class="item"><span class="item__av">${h.icon('check')}</span><span class="item__main"><b>${h.esc(t.from)} העביר ל${h.esc(t.to)}</b><small>${h.esc(h.relDay(t.created_at))}</small></span><span class="item__end"><span class="money ltr">${h.esc(h.money(t.amount, t.currency))}</span><button class="link-btn" data-unpay="${h.esc(t.id)}">ביטול</button></span></div>`).join('')}</div></section>` : ''}
+      <p class="muted" style="margin-top:18px">יורו ושקלים מחושבים כל אחד בנפרד, כדי שלא יהיה צריך שער המרה. הוצאה שמסומנת "אישית" לא נכנסת לחלוקה.</p>
+      <a class="fab" href="#/t/expenses/new">${h.icon('plus')}הוצאה חדשה</a>`;
+  });
+
+  // ---------- אלבום ----------
+  function tile(h, m) {
+    if (!m.media) return `<span class="tile__empty">${h.icon('camera')}</span>`;
+    return h.isVideo(m.media) ? `<video src="${h.esc(m.media)}#t=0.1" muted playsinline preload="metadata"></video><span class="tile__play">▶</span>` : `<img src="${h.esc(m.media)}" alt="${h.esc(m.caption || '')}" loading="lazy">`;
+  }
+  L.view('album', (params, h) => {
+    const all = h.rows.memories || [];
+    const from = parseDay(h.trip.from);
+    const byDay = {};
+    for (const m of all) { const k = m.day ? String(m.day).slice(0, 10) : isoDay(m.created_at); (byDay[k] = byDay[k] || []).push(m); }
+    const days = Object.keys(byDay).sort().reverse();
+    const label = k => { const n = Math.round((parseDay(k) - from) / DAY) + 1; return (n >= 1 && n <= tripState(h.trip).total ? `יום ${n} · ` : '') + shortDate(k); };
+    const vids = all.filter(m => h.isVideo(m.media)).length;
+    return `${h.top('תיעוד', `${all.length - vids} תמונות · ${vids} סרטונים`)}
+      <label class="upload-many card">${h.icon('camera')}<span><b>העלאת כמה תמונות וסרטונים בבת אחת</b><small>בוחרים מהגלריה, והכל עולה לאלבום המשותף</small></span><input type="file" accept="image/*,video/*" multiple data-many hidden></label>
+      <p class="muted upload-status" data-upload-status hidden></p>
+      ${days.length ? days.map(k => `<section class="section"><div class="section__head"><h2>${h.esc(label(k))}</h2><small class="muted">${byDay[k].length}</small></div>
+        <div class="album">${byDay[k].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).map(m => `<a class="tile" href="#/t/memories/${h.esc(m.id)}">${tile(h, m)}</a>`).join('')}</div></section>`).join('')
+        : `<div class="empty" style="margin-top:14px"><b>האלבום מחכה לכם</b>כל תמונה וסרטון שאחד מכם מעלה מופיעים כאן אצל כולם, מסודרים לפי ימי הטיול.</div>`}
+      <a class="fab" href="#/t/memories/new">${h.icon('camera')}תמונה או סרטון</a>`;
+  });
+
+  // ---------- אירועים ----------
+  document.addEventListener('click', async e => {
+    const paid = e.target.closest('[data-paid]');
+    if (paid) {
+      const s = JSON.parse(paid.dataset.paid);
+      try { await h0.save('transfers', { from: s.from, to: s.to, amount: s.amount, currency: s.currency }); h0.render(); h0.toast('נרשם שההעברה בוצעה'); } catch (err) { h0.toast(err.message || 'לא נשמר'); }
+      return;
+    }
+    const un = e.target.closest('[data-unpay]');
+    if (un) {
+      const row = (h0.rows.transfers || []).find(t => t.id === un.dataset.unpay);
+      try { await h0.remove('transfers', un.dataset.unpay); h0.render(); h0.toast('ההעברה בוטלה', async () => { await h0.save('transfers', row); h0.render(); }); } catch (err) { h0.toast(err.message || 'לא נמחק'); }
+    }
+  });
+  document.addEventListener('change', async e => {
+    const inp = e.target.closest('[data-many]');
+    if (!inp || !inp.files.length) return;
+    const files = [...inp.files];
+    const status = document.querySelector('[data-upload-status]');
+    let done = 0, failed = 0;
+    const show = () => { if (status) { status.hidden = false; status.textContent = `מעלה ${done + failed + 1} מתוך ${files.length}...`; } };
+    for (const f of files) {
+      show();
+      try {
+        const url = await h0.upload(f, 'media');
+        const d = f.lastModified ? new Date(f.lastModified) : new Date();
+        await h0.save('memories', { media: url, caption: '', by: h0.me() || '', day: isoDay(d) });
+        done++;
+      } catch (err) { failed++; h0.toast(err.message || 'קובץ אחד לא עלה'); }
+    }
+    h0.render();
+    h0.toast(failed ? `עלו ${done}, ${failed} לא עלו` : `עלו ${done} קבצים לאלבום`);
+  });
+})();
