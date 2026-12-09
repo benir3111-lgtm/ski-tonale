@@ -79,7 +79,8 @@ window.BLUEPRINT = {
         { id: 'title', label: 'שם המסמך', type: 'text', required: true },
         { id: 'kind', label: 'סוג', type: 'select', options: ['רכב', 'טיסה', 'לינה', 'סקי פס', 'ביטוח', 'אחר'] },
         { id: 'file', label: 'קובץ', type: 'file' },
-        { id: 'notes', label: 'פרטים חשובים', type: 'longtext' }
+        { id: 'notes', label: 'פרטים חשובים', type: 'longtext' },
+        { id: 'link', label: 'קישור', type: 'text' }
       ]
     }
   ],

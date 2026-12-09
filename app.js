@@ -69,6 +69,9 @@
 
   // ---------- כלים ----------
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // קישורים בטקסט הופכים לכפתור קטן ולחיץ (ווייז, מפות, הזמנות)
+  const linkName = u => /waze\./.test(u) ? 'ניווט ב-Waze' : /google\.[a-z.]+\/maps|maps\.google|maps\.app/.test(u) ? 'פתיחה במפות' : /booking\.com/.test(u) ? 'ההזמנה ב-Booking' : 'פתיחת הקישור';
+  const linkify = s => esc(s).replace(/https?:\/\/[^\s<]+/g, u => `<a class="chip-btn inline-link" href="${u}" target="_blank" rel="noopener">${linkName(u)}</a>`);
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
   const digits = s => String(s || '').replace(/\D/g, '');
   const intl = s => { let d = digits(s); if (d.startsWith('972')) return d; if (d.startsWith('0')) d = d.slice(1); return '972' + d; };
@@ -416,7 +419,7 @@
       </section>
       <div class="actions">${actions.join('')}</div>
       ${t.fields.filter(f => f.type === 'media' && r[f.id]).map(f => `<div class="media-full">${mediaHtml(r[f.id])}</div><div class="btn-row" style="margin-top:10px"><a class="btn btn--ghost btn--sm" href="${esc(r[f.id])}" target="_blank" rel="noopener" download>${icon('download')}שמירה לטלפון</a></div>`).join('')}
-      ${shown.filter(f => f.type !== 'media').length ? `<dl class="card fields">${shown.filter(f => f.type !== 'media').map(f => `<div><dt>${esc(f.label)}</dt><dd class="${f.type === 'longtext' ? 'long' : ''}">${f.type === 'photo' ? `<a href="${esc(r[f.id])}" target="_blank" rel="noopener"><img src="${esc(r[f.id])}" alt=""></a>` : f.type === 'file' ? `<a class="btn btn--ghost btn--sm" href="${esc(r[f.id])}" target="_blank" rel="noopener">${icon('file')}פתיחת הקובץ</a>` : f.type === 'phone' || f.type === 'email' || f.type === 'money' ? `<span class="ltr">${esc(display(t, f, r[f.id], r))}</span>` : esc(display(t, f, r[f.id], r))}</dd></div>`).join('')}</dl>` : ''}
+      ${shown.filter(f => f.type !== 'media').length ? `<dl class="card fields">${shown.filter(f => f.type !== 'media').map(f => `<div><dt>${esc(f.label)}</dt><dd class="${f.type === 'longtext' ? 'long' : ''}">${f.type === 'photo' ? `<a href="${esc(r[f.id])}" target="_blank" rel="noopener"><img src="${esc(r[f.id])}" alt=""></a>` : f.type === 'file' ? `<a class="btn btn--ghost btn--sm" href="${esc(r[f.id])}" target="_blank" rel="noopener">${icon('file')}פתיחת הקובץ</a>` : f.type === 'phone' || f.type === 'email' || f.type === 'money' ? `<span class="ltr">${esc(display(t, f, r[f.id], r))}</span>` : linkify(display(t, f, r[f.id], r))}</dd></div>`).join('')}</dl>` : ''}
       ${related.map(({ ot, f }) => { const rows = sortRows(ot, (DB.rows[ot.id] || []).filter(x => x[f.id] === r.id)); return `<section class="section"><div class="section__head"><h2>${esc(ot.label)} (${rows.length})</h2><a href="#/t/${ot.id}/new?${f.id}=${encodeURIComponent(r.id)}">+ ${esc(ot.item)}</a></div><div class="list">${rows.length ? rows.map(x => itemHtml(ot, x)).join('') : `<div class="empty">עוד אין ${esc(ot.label)} ל${esc(t.item)} ${g(t, 'הזה', 'הזאת')}</div>`}</div></section>`; }).join('')}
       <div class="btn-row"><button class="btn btn--danger" data-delete="${t.id}" data-id="${esc(r.id)}">${icon('trash')}מחיקה</button></div>`;
   };
