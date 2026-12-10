@@ -541,6 +541,7 @@
 
   // ---------- ציור ----------
   function render() {
+    prevY = window.scrollY;
     const { parts, params } = parseRoute();
     let html = '';
     let active = 'home';
@@ -559,8 +560,23 @@
     else html = views.home();
     const isForm = parts[2] === 'new' || parts[3] === 'edit';
     root.innerHTML = `<div class="app">${html}</div>${isForm ? '' : navHtml(active)}<div class="toast" role="status" aria-live="polite"><span></span><button hidden>ביטול</button></div>`;
-    if (!PREVIEW) window.scrollTo(0, 0);
+    if (!PREVIEW) {
+      // חוזרים לאותו מקום ברשימה כשחוזרים אחורה; מסך חדש נפתח מלמעלה
+      const hash = location.hash || '#/';
+      if (hash === lastHash) window.scrollTo(0, prevY);
+      else {
+        const back = wentBack || (lastHash && lastHash.startsWith(hash.replace(/\/$/, '') + '/'));
+        window.scrollTo(0, back && scrollMemo[hash] ? scrollMemo[hash] : 0);
+      }
+      lastHash = hash; wentBack = false;
+    }
   }
+  const scrollMemo = {};
+  let lastHash = '';
+  let wentBack = false;
+  let prevY = 0;
+  window.addEventListener('popstate', () => { wentBack = true; });
+  window.addEventListener('scroll', () => { if (lastHash && lastHash === (location.hash || '#/')) scrollMemo[lastHash] = window.scrollY; }, { passive: true });
 
   let toastTimer;
   function toast(text, undo) {
