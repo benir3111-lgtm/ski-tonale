@@ -219,7 +219,7 @@
         <label class="icon-btn chat-bar__pic" aria-label="צילום ושליחה">${h.icon('camera')}<input type="file" accept="image/*" capture="environment" data-chat-pic hidden></label>
         <label class="icon-btn chat-bar__pic" aria-label="תמונה מהגלריה">${h.icon('image')}<input type="file" accept="image/*" data-chat-pic hidden></label>
         <button type="button" class="icon-btn chat-bar__emo ${emojiOpen ? 'on' : ''}" data-emo-toggle aria-label="אימוג'ים">🙂</button>
-        <textarea data-keep data-chat-text rows="1" placeholder="${me ? 'הודעה לקבוצה' : 'קודם בחרו מי אתם בהגדרות'}" ${me ? '' : 'disabled'}>${h.esc(draft)}</textarea>
+        <textarea data-keep data-chat-text rows="1" placeholder="${me ? 'הודעה' : 'קודם בחרו מי אתם בהגדרות'}" ${me ? '' : 'disabled'}>${h.esc(draft)}</textarea>
         <button class="btn btn--primary chat-bar__send" type="submit" aria-label="שליחה" ${me ? '' : 'disabled'}>שליחה</button>
       </form>
       ${emojiOpen ? `<div class="emoji-panel">${EMOJI.map(e => `<button type="button" data-emo="${e}">${e}</button>`).join('')}</div>` : ''}`;
