@@ -163,6 +163,7 @@
     const vids = all.filter(m => h.isVideo(m.media)).length;
     return `${h.top('תיעוד', `${all.length - vids} תמונות · ${vids} סרטונים`)}
       <label class="upload-many card">${h.icon('camera')}<span><b>העלאת כמה תמונות וסרטונים בבת אחת</b><small>בוחרים מהגלריה, והכל עולה לאלבום המשותף</small></span><input type="file" accept="image/*,video/*" multiple data-many hidden></label>
+      <div class="pick-row pick-row--big"><label class="btn btn--primary">${h.icon('camera')}צילום תמונה<input type="file" accept="image/*" capture="environment" data-many hidden></label><label class="btn btn--primary">${h.icon('video')}צילום סרטון<input type="file" accept="video/*" capture="environment" data-many hidden></label></div>
       <p class="muted upload-status" data-upload-status hidden></p>
       ${days.length ? days.map(k => `<section class="section"><div class="section__head"><h2>${h.esc(label(k))}</h2><small class="muted">${byDay[k].length}</small></div>
         <div class="album">${byDay[k].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).map(m => `<a class="tile" href="#/t/memories/${h.esc(m.id)}">${tile(h, m)}</a>`).join('')}</div></section>`).join('')
@@ -215,7 +216,8 @@
     return `${h.top('הקבוצה', h.people.join(' · '))}
       <div class="chat">${body || `<div class="empty" style="margin-top:14px"><b>עוד אין הודעות</b>מה שכותבים כאן מגיע לשלושתכם, עם התראה בטלפון.</div>`}</div>
       <form class="chat-bar" data-chat>
-        <label class="icon-btn chat-bar__pic" aria-label="שליחת תמונה">${h.icon('camera')}<input type="file" accept="image/*" data-chat-pic hidden></label>
+        <label class="icon-btn chat-bar__pic" aria-label="צילום ושליחה">${h.icon('camera')}<input type="file" accept="image/*" capture="environment" data-chat-pic hidden></label>
+        <label class="icon-btn chat-bar__pic" aria-label="תמונה מהגלריה">${h.icon('image')}<input type="file" accept="image/*" data-chat-pic hidden></label>
         <button type="button" class="icon-btn chat-bar__emo ${emojiOpen ? 'on' : ''}" data-emo-toggle aria-label="אימוג'ים">🙂</button>
         <textarea data-keep data-chat-text rows="1" placeholder="${me ? 'הודעה לקבוצה' : 'קודם בחרו מי אתם בהגדרות'}" ${me ? '' : 'disabled'}>${h.esc(draft)}</textarea>
         <button class="btn btn--primary chat-bar__send" type="submit" aria-label="שליחה" ${me ? '' : 'disabled'}>שליחה</button>

@@ -63,6 +63,8 @@
     download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
     map: '<path d="M12 21s-6.5-6.2-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.8 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.3"/>',
     chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
     camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
     structure: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="8.5" y="14" width="7" height="7" rx="2"/><path d="M6.5 10v2h11v-2M12 12v2"/>'
   };
@@ -473,9 +475,9 @@
         const rows = [...(DB.rows[f.table] || [])].sort((a, b) => titleOf(rt, a).localeCompare(titleOf(rt, b), 'he'));
         return wrap(`<select id="${id}" name="${f.id}"><option value="">בחירת ${esc(rt.item)}</option>${rows.map(x => `<option value="${esc(x.id)}" ${val === x.id ? 'selected' : ''}>${esc(titleOf(rt, x))}</option>`).join('')}</select>`);
       }
-      case 'media': return wrap(`<div class="photo-in media-in">${val ? mediaHtml(val) : ''}<label class="btn btn--ghost">${icon('camera')}${val ? 'החלפה' : 'בחירת תמונה או סרטון'}<input type="file" accept="image/*,video/*" data-photo="${f.id}" data-kind="media" hidden></label><input type="hidden" name="${f.id}" value="${esc(val)}"></div>`, false);
+      case 'media': return wrap(`<div class="photo-in media-in">${val ? mediaHtml(val) : ''}<div class="pick-row"><label class="btn btn--ghost btn--sm">${icon('camera')}צילום תמונה<input type="file" accept="image/*" capture="environment" data-photo="${f.id}" data-kind="media" hidden></label><label class="btn btn--ghost btn--sm">${icon('video')}צילום סרטון<input type="file" accept="video/*" capture="environment" data-photo="${f.id}" data-kind="media" hidden></label><label class="btn btn--ghost btn--sm">${icon('image')}${val ? 'החלפה מהגלריה' : 'מהגלריה'}<input type="file" accept="image/*,video/*" data-photo="${f.id}" data-kind="media" hidden></label></div><input type="hidden" name="${f.id}" value="${esc(val)}"></div>`, false);
       case 'file': return wrap(`<div class="photo-in file-in">${val ? `<a class="muted" href="${esc(val)}" target="_blank" rel="noopener">${icon('file')}קובץ מצורף</a>` : ''}<label class="btn btn--ghost btn--sm">${icon('file')}${val ? 'החלפה' : 'צירוף קובץ (PDF או תמונה)'}<input type="file" accept="application/pdf,image/*" data-photo="${f.id}" data-kind="file" hidden></label><input type="hidden" name="${f.id}" value="${esc(val)}"></div>`, false);
-      case 'photo': return wrap(`<div class="photo-in">${val ? `<img src="${esc(val)}" alt="">` : ''}<label class="btn btn--ghost btn--sm">${icon('camera')}${val ? 'החלפה' : 'צילום או העלאה'}<input type="file" accept="image/*" capture="environment" data-photo="${f.id}" hidden></label><input type="hidden" name="${f.id}" value="${esc(val)}"></div>`, false);
+      case 'photo': return wrap(`<div class="photo-in">${val ? `<img src="${esc(val)}" alt="">` : ''}<div class="pick-row"><label class="btn btn--ghost btn--sm">${icon('camera')}${val ? 'צילום מחדש' : 'צילום'}<input type="file" accept="image/*" capture="environment" data-photo="${f.id}" hidden></label><label class="btn btn--ghost btn--sm">${icon('image')}מהגלריה<input type="file" accept="image/*" data-photo="${f.id}" hidden></label></div><input type="hidden" name="${f.id}" value="${esc(val)}"></div>`, false);
       default: return wrap(`<input id="${id}" name="${f.id}" type="text" value="${esc(val)}">`);
     }
   }

@@ -484,3 +484,9 @@ button.status.cycle { border: 0; cursor: pointer; min-height: 36px; padding: 0 1
 .rx-bar button:active { background: var(--line); }
 .msg--me .msg__by { color: var(--ink, inherit); opacity: .75; }
 .msg__by { font-weight: 800; }
+/* צילום או גלריה */
+.photo-in { flex-wrap: wrap; }
+.pick-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick-row--big { margin-top: 10px; }
+.pick-row--big .btn { flex: 1 1 140px; justify-content: center; }
+.chat-bar .icon-btn { width: 40px; min-width: 40px; }
