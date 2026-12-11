@@ -547,3 +547,9 @@ button.status.cycle { border: 0; cursor: pointer; min-height: 36px; padding: 0 1
 .show__x { inset-inline-start: 12px; }
 .show__snd { inset-inline-end: 12px; font-size: 18px; }
 .nav a span { line-height: 1.1; text-align: center; }
+/* סימון הכל ביחד */
+.bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 8px; }
+.bulk small { color: var(--muted); font-size: 13px; }
+.bulk .chip-btn { padding: 5px 12px; font-size: 14px; }
+.bulk-all { margin-top: 10px; padding: 10px 12px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.bulk-all .bulk { margin: 0; }

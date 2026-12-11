@@ -367,7 +367,7 @@
     const gf = t.group ? F(t, t.group) : null;
     const groups = gf && !q ? [...optList(gf).map(o => o.v), ''].map(v => ({ v, rows: sorted.filter(r => (r[gf.id] || '') === v) })).filter(x => x.rows.length) : null;
     const body = groups
-      ? (groups.length ? groups.map(gr => `<section class="section"><div class="section__head"><h2>${esc(gr.v || 'בלי קטגוריה')}</h2><small class="muted">${gr.rows.filter(r => isDone(sf, r[sf.id])).length}/${gr.rows.length}</small></div><div class="list">${gr.rows.map(r => itemHtml(t, r, false, true)).join('')}</div></section>`).join('') : `<div class="list">${emptyHtml(t, all.length > 0)}</div>`)
+      ? (groups.length ? groups.map(gr => `<section class="section"><div class="section__head"><h2>${esc(gr.v || 'בלי קטגוריה')}</h2><small class="muted">${gr.rows.filter(r => isDone(sf, r[sf.id])).length}/${gr.rows.length}</small></div>${bulkHtml(t, gr.rows, gr.v)}<div class="list">${gr.rows.map(r => itemHtml(t, r, false, true)).join('')}</div></section>`).join('') : `<div class="list">${emptyHtml(t, all.length > 0)}</div>`)
       : mode === 'board' && sf
       ? `<div class="board">${optList(sf).map(o => { const col = sortRows(t, rows.filter(r => r[sf.id] === o.v)); return `<div class="col"><div class="col__head"><span class="dot" style="--c:var(--c-${o.color || 'gray'})"></span>${esc(o.v)}<em>${col.length}</em></div>${col.length ? col.map(r => itemHtml(t, r, true)).join('') : '<div class="empty">ריק</div>'}</div>`; }).join('')}</div>`
       : `<div class="list">${sorted.length ? sorted.map(r => itemHtml(t, r)).join('') : emptyHtml(t, all.length > 0)}</div>`;
@@ -375,9 +375,19 @@
       <div class="search">${icon('search')}<input type="search" data-search="${t.id}" value="${esc(q)}" placeholder="חיפוש ב${esc(t.label)}" aria-label="חיפוש"></div>
       ${sf && mode !== 'board' ? `<div class="chips"><button class="chip-btn ${fv ? '' : 'on'}" data-filter="${t.id}" data-v="">הכל <em>${rows.length}</em></button>${optList(sf).map(o => `<button class="chip-btn ${fv === o.v ? 'on' : ''}" data-filter="${t.id}" data-v="${esc(o.v)}"><span class="dot" style="--c:var(--c-${o.color || 'gray'})"></span>${esc(o.v)} <em>${counts[o.v]}</em></button>`).join('')}</div>` : ''}
       ${t.board && sf ? `<div class="toolbar"><small>${listRows.length} מוצגים</small><div class="seg-view"><button class="${mode === 'list' ? 'on' : ''}" data-mode="${t.id}" data-v="list">${icon('rows')}רשימה</button><button class="${mode === 'board' ? 'on' : ''}" data-mode="${t.id}" data-v="board">${icon('board')}לוח</button></div></div>` : ''}
+      ${groups && groups.length ? `<div class="bulk-all">${bulkHtml(t, sorted, null)}</div>` : ''}
       ${body}
       ${fabHtml(t)}`;
   };
+  // כפתורים שמסמנים הכל ביחד (כל הרשימה או קטגוריה אחת)
+  function bulkHtml(t, rows, g) {
+    const sf = statusField(t);
+    if (!sf || !t.group) return '';
+    const opts = optList(sf).slice(1);
+    const label = g === null ? 'לסמן את כל הרשימה:' : 'הכל בקטגוריה:';
+    const btns = opts.map(o => { const n = rows.filter(r => r[sf.id] !== o.v).length; return n ? `<button class="chip-btn" data-bulk="${t.id}" data-v="${esc(o.v)}" ${g === null ? '' : `data-g="${esc(g)}"`}>${icon('check')}${esc(o.v)}</button>` : ''; }).join('');
+    return btns ? `<div class="bulk"><small>${label}</small>${btns}</div>` : '';
+  }
   // סדר: קודם מה שפתוח ומתוכנן (הקרוב ביותר ראשון), אחר כך פתוח בלי תאריך, ובסוף מה שסגור או עבר (האחרון ראשון)
   function sortRows(t, rows) {
     const sf = statusField(t);
@@ -611,6 +621,22 @@
     const d = el.dataset;
     if (d.filter !== undefined) { ui.filter[d.filter] = d.v; render(); return; }
     if (d.me) { lsSet(ME_STORE, d.me); render(); toast(`שלום ${d.me}`); window.dispatchEvent(new Event('trip:me')); return; }
+    if (d.bulk) {
+      e.preventDefault(); e.stopPropagation();
+      const t = T(d.bulk); const sf = statusField(t); const gf = F(t, t.group);
+      const rows = (DB.rows[t.id] || []).filter(r => (d.g === undefined || (r[gf.id] || '') === d.g) && r[sf.id] !== d.v);
+      if (!rows.length) return;
+      const where = d.g === undefined ? 'בכל הרשימה' : `ב${d.g || 'בלי קטגוריה'}`;
+      if (rows.length > 5 && !confirm(`לסמן ${rows.length} פריטים ${where} כ"${d.v}"?`)) return;
+      const before = rows.map(r => ({ ...r }));
+      el.disabled = true;
+      try {
+        for (let i = 0; i < rows.length; i += 8) await Promise.all(rows.slice(i, i + 8).map(r => api.save(t.id, { ...r, [sf.id]: d.v })));
+        render();
+        toast(`סומנו ${rows.length} פריטים כ"${d.v}"`, async () => { for (let i = 0; i < before.length; i += 8) await Promise.all(before.slice(i, i + 8).map(r => api.save(t.id, r))); render(); });
+      } catch (err) { toast(err.message || 'העדכון נכשל'); render(); }
+      return;
+    }
     if (d.cycle) {
       e.preventDefault(); e.stopPropagation();
       const t = T(d.cycle); const r = DB.rows[t.id].find(x => x.id === d.id); const sf = statusField(t);
