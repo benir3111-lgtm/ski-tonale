@@ -30,9 +30,10 @@
       let line = raw.trim();
       if (!line) continue;
       if (/סה["״]?כ|לכל אחד|מעביר ל/.test(line) || /:\s*$/.test(line)) { notes.push(raw); continue; }
-      let who = '';
-      for (const p of people) { const re = new RegExp(`(^|[\\s(\\-–:,])${p}(?=$|[\\s),.:\\-–])`); if (re.test(line)) { who = p; line = line.replace(re, '$1').trim(); break; } }
-      if (!who && /(^|\s)אישי(\s|$)/.test(line)) { who = payer || ''; line = line.replace(/(^|\s)אישי(\s|$)/, ' ').trim(); }
+      const who = [];
+      for (const p of people) { const re = new RegExp(`(^|[\\s(\\-–:,+/&])ו?${p}(?=$|[\\s),.:\\-–+/&])`); if (re.test(line)) { who.push(p); line = line.replace(re, '$1').trim(); } }
+      line = line.replace(/(^|\s)(ו|\+|&|\/)(?=\s|$)/g, ' ').trim();
+      if (!who.length && /(^|\s)אישי(\s|$)/.test(line)) { if (payer) who.push(payer); line = line.replace(/(^|\s)אישי(\s|$)/, ' ').trim(); }
       line = line.replace(/(^|\s)(לכולם|כולם|שלושתנו)(\s|$)/, ' ').trim();
       line = line.replace(/\s*(₪|€|ש["״]ח|שח|יורו|eur|euro)\.?\s*$/i, '').replace(/[\s\-–:,.]+$/, '').trim();
       const end = line.match(new RegExp(`${N}$`));
@@ -47,7 +48,7 @@
       else { const m2 = name.match(new RegExp(`${N}\\s*[x×*]\\s*$`, 'i')); if (m2) { price = num(m2[1]) * price; name = name.slice(0, m2.index).trim(); } }
       name = name.replace(/[\s\-–:=,]+$/, '').replace(/^[\s\-–:=,]+/, '').trim();
       if (!isFinite(price) || price <= 0) { notes.push(raw); continue; }
-      items.push({ name: name || 'פריט', price: Math.round(price * 100) / 100, who: who || 'כולם' });
+      items.push({ name: name || 'פריט', price: Math.round(price * 100) / 100, who: who.length && who.length < people.length ? who : [] });
     }
     return { items, notes };
   }
@@ -56,13 +57,20 @@
     const a = +e.amount || 0;
     const out = Object.fromEntries(people.map(p => [p, 0]));
     if (e.split === 'הוצאה אישית') { if (people.includes(e.payer)) out[e.payer] = a; return { out, shared: 0, items: [] }; }
+    const group = splitGroup(e.split, people);
     const { items } = parseLines(e.notes, people, e.payer);
-    let personal = 0;
-    for (const it of items) if (it.who !== 'כולם' && people.includes(it.who)) { out[it.who] += it.price; personal += it.price; }
-    const shared = Math.max(0, a - personal);
-    for (const p of people) out[p] += shared / people.length;
-    return { out, shared, items };
+    let special = 0;
+    for (const it of items) if (it.who.length) { for (const p of it.who) out[p] += it.price / it.who.length; special += it.price; }
+    const shared = Math.max(0, a - special);
+    for (const p of group) out[p] += shared / group.length;
+    return { out, shared, items, group };
   }
+  // "אבי וברוך" -> [אבי, ברוך]; "שלושתנו" או ריק -> כולם
+  function splitGroup(split, people) {
+    const g = people.filter(p => new RegExp(`(^|\\s|ו)${p}(\\s|$)`).test(String(split || '')));
+    return g.length ? g : people;
+  }
+  const whoText = w => w.length === 1 ? w[0] : w.slice(0, -1).join(', ') + ' ו' + w[w.length - 1];
   L.helpers.parseLines = parseLines;
 
   // ---------- תצוגה חיה בטופס ההוצאה + חלוקה בדף ההוצאה ----------
@@ -75,12 +83,13 @@
     const its = sh.items;
     const sum = its.reduce((x, i) => x + i.price, 0);
     const a = +e.amount || 0;
-    const rows = its.length ? `<div class="bd-list">${its.map(i => `<div class="bd-row"><span>${h0.esc(i.name)}</span>${i.who !== 'כולם' ? `<em class="bd-who">${h0.esc(i.who)}</em>` : ''}<b class="ltr">${h0.esc(fmt(i.price, c))}</b></div>`).join('')}</div>` : '';
+    const rows = its.length ? `<div class="bd-list">${its.map(i => `<div class="bd-row"><span>${h0.esc(i.name)}</span>${i.who.length ? `<em class="bd-who">${h0.esc(whoText(i.who))}</em>` : ''}<b class="ltr">${h0.esc(fmt(i.price, c))}</b></div>`).join('')}</div>` : '';
     const diff = its.length && a ? Math.round((a - sum) * 100) / 100 : 0;
     const diffNote = diff && Math.abs(diff) >= 0.01 ? `<p class="muted bd-diff">${diff > 0 ? `${fmt(diff, c)} מהסכום לא מופיעים בפירוט, והם מתחלקים בין כולם.` : `הפירוט גבוה מהסכום ב-${fmt(-diff, c)}. כדאי לבדוק.`}</p>` : '';
-    const per = P.map(p => `<div class="bd-p ${p === e.payer ? 'payer' : ''}"><small>${h0.esc(p)}</small><b class="ltr">${h0.esc(fmt(sh.out[p], c))}</b>${p === e.payer ? '<small>שילם</small>' : (a ? `<small>מעביר ל${h0.esc(e.payer || '')}</small>` : '')}</div>`).join('');
+    const per = P.map(p => `<div class="bd-p ${p === e.payer ? 'payer' : ''}"><small>${h0.esc(p)}</small><b class="ltr">${h0.esc(fmt(sh.out[p], c))}</b>${p === e.payer ? '<small>שילם</small>' : (sh.out[p] < 0.005 ? '<small>לא משתתף</small>' : (a ? `<small>מעביר ל${h0.esc(e.payer || '')}</small>` : ''))}</div>`).join('');
     return `${opts.title ? `<h3>${opts.title}</h3>` : ''}${rows}
       ${its.length ? `<div class="bd-total"><span>${its.length} שורות בפירוט</span><b class="ltr">${h0.esc(fmt(sum, c))}</b></div>` : ''}${diffNote}
+      ${a && sh.group.length < P.length ? `<p class="muted bd-diff">מתחלק בין ${h0.esc(whoText(sh.group))}.</p>` : ''}
       ${a ? `<div class="bd-per">${per}</div>` : ''}`;
   }
   function formValues(form) {
@@ -149,9 +158,9 @@
         if (!a || !P.includes(e.payer)) continue;
         if (e.split === 'הוצאה אישית') { personal[e.payer] += a; continue; }
         const sh = shares(e, P);
-        total += sh.shared;
+        total += a;
         paid[e.payer] += a;
-        for (const p of P) { owes[p] += sh.out[p]; personal[p] += sh.out[p] - sh.shared / P.length; }
+        for (const p of P) owes[p] += sh.out[p];
       }
       const share = total / P.length;
       for (const p of P) net[p] = paid[p] - owes[p];
@@ -160,7 +169,7 @@
         net[t.from] += +t.amount || 0;
         net[t.to] -= +t.amount || 0;
       }
-      out[c] = { total, share, paid, net, personal, settle: settle(net) };
+      out[c] = { total, share, paid, net, personal, owes, settle: settle(net) };
     }
     return out;
   }
@@ -248,8 +257,8 @@
       const x = b[c];
       return `<section class="card set">
         <h3>${c === '€' ? 'ביורו' : 'בשקלים'}</h3>
-        <div class="bal-sum"><div><small>סך הכל משותף</small><b class="ltr">${h.esc(h.money(x.total, c))}</b></div><div><small>לכל אחד</small><b class="ltr">${h.esc(h.money(Math.round(x.share * 100) / 100, c))}</b></div></div>
-        <div class="bal-people">${h.people.map(p => { const n = x.net[p]; return `<div class="bal-row"><b>${h.esc(p)}</b><small>שילם ${h.esc(h.money(x.paid[p], c))}${x.personal[p] ? ` · אישי ${h.esc(h.money(x.personal[p], c))}` : ''}</small><span class="ltr ${n >= 0.5 ? 'pos' : n <= -0.5 ? 'neg' : ''}">${Math.abs(n) < 0.5 ? 'מאוזן' : (n > 0 ? '+' : '-') + h.money(Math.abs(Math.round(n * 100) / 100), c)}</span></div>`; }).join('')}</div>
+        <div class="bal-sum"><div><small>סך הכל משותף</small><b class="ltr">${h.esc(h.money(x.total, c))}</b></div></div>
+        <div class="bal-people">${h.people.map(p => { const n = x.net[p]; return `<div class="bal-row"><b>${h.esc(p)}</b><small>שילם ${h.esc(h.money(Math.round(x.paid[p] * 100) / 100, c))} · החלק שלו ${h.esc(h.money(Math.round(x.owes[p] * 100) / 100, c))}${x.personal[p] ? ` · אישי ${h.esc(h.money(x.personal[p], c))}` : ''}</small><span class="ltr ${n >= 0.5 ? 'pos' : n <= -0.5 ? 'neg' : ''}">${Math.abs(n) < 0.5 ? 'מאוזן' : (n > 0 ? '+' : '-') + h.money(Math.abs(Math.round(n * 100) / 100), c)}</span></div>`; }).join('')}</div>
         ${x.settle.length ? `<h3 style="margin-top:6px">מי מעביר למי</h3>${x.settle.map(s => `<div class="settle"><span><b>${h.esc(s.from)}</b> מעביר ל<b>${h.esc(s.to)}</b></span><b class="ltr">${h.esc(h.money(s.amount, c))}</b><button class="btn btn--ghost btn--sm" data-paid='${h.esc(JSON.stringify({ ...s, currency: c }))}'>${h.icon('check')}הועבר</button></div>`).join('')}` : `<p class="muted">${x.total ? 'הכל סגור במטבע הזה. אף אחד לא חייב לאף אחד.' : ''}</p>`}
       </section>`;
     }).join('');

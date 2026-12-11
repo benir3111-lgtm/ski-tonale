@@ -25,7 +25,7 @@ window.BLUEPRINT = {
         { id: 'amount', label: 'סכום', type: 'money', required: true },
         { id: 'currency', label: 'מטבע', type: 'select', options: ['€', '₪'], required: true, default: '€' },
         { id: 'payer', label: 'מי שילם', type: 'select', options: WHO, required: true, defaultMe: true },
-        { id: 'split', label: 'מתחלק בין', type: 'select', options: ['שלושתנו', 'הוצאה אישית'], required: true, default: 'שלושתנו' },
+        { id: 'split', label: 'מתחלק בין', type: 'select', options: ['שלושתנו', 'אבי וברוך', 'אבי ובני', 'ברוך ובני', 'הוצאה אישית'], required: true, default: 'שלושתנו' },
         { id: 'category', label: 'סוג', type: 'status', options: [
           { v: 'רכב ודלק', color: 'blue' }, { v: 'לינה', color: 'purple' }, { v: 'סקי פס', color: 'teal' },
           { v: 'השכרת ציוד', color: 'orange' }, { v: 'סופר', color: 'green' }, { v: 'מסעדות', color: 'red' },
@@ -33,7 +33,7 @@ window.BLUEPRINT = {
         ] },
         { id: 'date', label: 'תאריך', type: 'date', defaultToday: true },
         { id: 'receipt', label: 'קבלה', type: 'photo' },
-        { id: 'notes', label: 'פירוט והערות', type: 'longtext', hint: 'כל שורה עם מחיר בסוף נספרת לבד. לדוגמה: "בירה 12" או "פיצה 30 אבי" (רק על אבי). שורה בלי מחיר נשארת הערה.' }
+        { id: 'notes', label: 'פירוט והערות', type: 'longtext', hint: 'כל שורה עם מחיר בסוף נספרת לבד. לדוגמה: "בירה 12", "פיצה 30 אבי" (רק על אבי) או "יין 40 אבי וברוך" (רק על שניהם). שורה בלי מחיר נשארת הערה.' }
       ]
     },
     {
