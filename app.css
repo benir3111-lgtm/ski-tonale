@@ -556,3 +556,6 @@ button.status.cycle { border: 0; cursor: pointer; min-height: 36px; padding: 0 1
 /* מעבר בהחלקה */
 .app { touch-action: pan-y; }
 html, body { overscroll-behavior-x: none; }
+/* המרה לשקלים */
+.ils-bar { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin: 12px 0 4px; }
+.ils-bar small { color: var(--muted); font-size: 13px; text-align: center; }
