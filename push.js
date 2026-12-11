@@ -96,7 +96,7 @@
   }
   async function isOn() { const s = await currentSub(); return Boolean(s && Notification.permission === 'granted'); }
   async function enable() {
-    lsSet(HIDE_KEY, '1');
+    lsSet(HIDE_KEY, String(Date.now()));
     if (!h.me()) { h.toast('קודם בחרו מי אתם בהגדרות'); return; }
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') { h.toast('ההתראות לא אושרו. אפשר לאשר אותן בהגדרות של הטלפון.'); return; }
@@ -134,13 +134,20 @@
   function iosHint() {
     return 'באייפון, התראות עובדות רק מהאייקון במסך הבית: ב-Safari לוחצים על כפתור השיתוף, "הוספה למסך הבית", ופותחים את המערכת משם.';
   }
+  function missingLine() {
+    const who = new Set(subs().map(s => s.who).filter(Boolean));
+    const miss = (h.people || []).filter(p => !who.has(p));
+    return miss.length ? `עוד לא הפעילו: ${miss.join(', ')}.` : '';
+  }
+  // מי שכבר מקבל התראות לא נשאל שוב. מי שלא, יקבל תזכורת עדינה פעם ביום
+  const hiddenNow = () => { const v = Number(lsGet(HIDE_KEY) || 0); return v > 1 && Date.now() - v < 24 * 3600e3; };
   async function cardHtml(compact) {
     const who = [...new Set(subs().map(s => s.who).filter(Boolean))];
     const whoLine = who.length ? `מקבלים התראות: ${who.join(', ')}.` : 'עוד אף אחד לא הפעיל התראות.';
     if (!supported) return `<h3>התראות</h3><p class="muted">${isIOS && !standalone ? iosHint() : 'הדפדפן הזה לא תומך בהתראות.'}</p><p class="muted">${whoLine}</p>`;
     const on = await isOn();
     if (compact) {
-      return `<div class="push-banner__txt"><b>להפעיל התראות?</b><small>כל הוצאה, תמונה או שינוי של החברים יקפצו לך בטלפון.</small></div>
+      return `<div class="push-banner__txt"><b>להפעיל התראות?</b><small>כל הוצאה, תמונה או שינוי של החברים יקפצו לך בטלפון. ${missingLine()}</small></div>
         <div class="push-banner__btns"><button class="btn btn--primary btn--sm" data-push="on">הפעלה</button><button class="link-btn" data-push="later">לא עכשיו</button></div>`;
     }
     return `<h3>התראות</h3>
@@ -163,13 +170,13 @@
       sec.innerHTML = await cardHtml(false);
     }
     const home = hash === '#/' || hash === '#' || hash === '';
-    if (home && !root.querySelector('.push-banner') && !lsGet(HIDE_KEY)) {
+    if (home && !root.querySelector('.push-banner') && !hiddenNow()) {
       const show = supported ? Notification.permission === 'default' : (isIOS && !standalone);
       if (!show || root.querySelector('.push-banner')) return;
       const sec = document.createElement('section');
       sec.className = 'card push-banner';
       sec.innerHTML = supported ? await cardHtml(true)
-        : `<div class="push-banner__txt"><b>רוצה התראות על כל שינוי?</b><small>${iosHint()}</small></div><div class="push-banner__btns"><button class="link-btn" data-push="later">הבנתי</button></div>`;
+        : `<div class="push-banner__txt"><b>רוצה התראות על כל שינוי?</b><small>${iosHint()} ${missingLine()}</small></div><div class="push-banner__btns"><button class="link-btn" data-push="later">הבנתי</button></div>`;
       const hero = root.querySelector('.hero-trip');
       if (hero) hero.after(sec); else root.prepend(sec);
     }
@@ -181,7 +188,7 @@
   setTimeout(async () => {
     try {
       if (!supported || Notification.permission !== 'granted' || !h.me()) return;
-      lsSet(HIDE_KEY, '1');
+      lsSet(HIDE_KEY, String(Date.now()));
       const reg = await navigator.serviceWorker.ready;
       const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID_PUBLIC) }));
       const j = sub.toJSON();
@@ -192,8 +199,8 @@
   app.addEventListener('click', async e => {
     const b = e.target.closest('[data-push]');
     if (!b) return;
-    lsSet(HIDE_KEY, '1');
-    if (b.dataset.push === 'later') { lsSet(HIDE_KEY, '1'); b.closest('.push-banner')?.remove(); return; }
+    lsSet(HIDE_KEY, String(Date.now()));
+    if (b.dataset.push === 'later') { lsSet(HIDE_KEY, String(Date.now())); b.closest('.push-banner')?.remove(); return; }
     b.disabled = true;
     try {
       if (b.dataset.push === 'on') await enable();
