@@ -719,7 +719,9 @@
 (function () {
   const app = document.getElementById('app');
   if (!app) return;
-  const SKIP = 'input, textarea, select, .chips, .album--strip, .board, .seg-view, .bulk, .show, .emoji-panel, .chat-bar, .toast, video, .nav';
+  const SKIP = 'input, textarea, select, .chips, .quick, .album--strip, .board, .seg-view, .bulk, .show, .emoji-panel, .chat-bar, .toast, video, .nav';
+  // כל שורה שאפשר לגלול לרוחב (כפתורים, תמונות) נשארת שלה, ולא מחליפה מסך
+  const scrollsX = el => { for (let n = el; n && n !== app; n = n.parentElement) { if (n.scrollWidth > n.clientWidth + 2 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) return true; } return false; };
   const EASE = 'cubic-bezier(.22,.8,.26,1)';
   let st = null;
   const page = () => app.querySelector('.app');
@@ -736,7 +738,7 @@
   }
   app.addEventListener('touchstart', e => {
     st = null;
-    if (e.touches.length !== 1 || e.target.closest(SKIP) || document.querySelector('.show')) return;
+    if (e.touches.length !== 1 || e.target.closest(SKIP) || scrollsX(e.target) || document.querySelector('.show')) return;
     const nav = tabs();
     if (!nav || !page()) return;
     const t = e.touches[0];
