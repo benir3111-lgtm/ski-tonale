@@ -229,6 +229,7 @@
         <div class="hero-trip__big"><b>${h.esc(st.big)}</b><span>${h.esc(st.label)}</span></div>
         <p class="hero-trip__who">${h.people.map(p => `<span class="${p === me ? 'on' : ''}">${h.esc(p)}</span>`).join('')}</p>
       </section>
+      <a class="search search--link" href="#/x/search">${h.icon('search')}<span>חיפוש בכל האפליקציה</span></a>
       <div class="kpis">
         <a class="kpi" href="#/x/balance"><b class="ltr ${mine.tone === 'owe' ? 'neg' : mine.tone === 'get' ? 'pos' : ''}">${h.esc(mine.short || '—')}</b><span>המצב שלי בחשבון</span></a>
         <a class="kpi" href="#/t/expenses"><b class="ltr">${h.esc(totals)}</b><span>הוצאות משותפות</span></a>
@@ -318,6 +319,36 @@
       <p class="muted" style="margin-top:18px">${ils ? 'החשבון בשקלים לפי שער היורו של היום. העברה שמסמנים כאן נרשמת בשקלים.' : 'יורו ושקלים מחושבים כל אחד בנפרד. בכפתור למעלה אפשר לחשב הכל בשקלים.'} הוצאה שמסומנת "אישית" לא נכנסת לחלוקה.</p>
       <a class="fab" href="#/t/expenses/new">${h.icon('plus')}הוצאה חדשה</a>`;
   });
+
+  // ---------- חיפוש בכל האפליקציה ----------
+  let gq = '';
+  const norm = v => String(v ?? '').toLowerCase().replace(/[\u0591-\u05C7"'׳״`]/g, '').replace(/\s+/g, ' ').trim();
+  function searchResults(h) {
+    const words = norm(gq).split(' ').filter(Boolean);
+    if (!words.length) return `<div class="empty"><b>מה מחפשים?</b>אפשר לחפש הוצאה, פריט בציוד, משימה, מסמך, תמונה או הודעה בקבוצה. למשל: רכב, סופר, טיסה, ברוך.</div>`;
+    const hit = text => { const t = norm(text); return words.every(w => t.includes(w)); };
+    const groups = [];
+    for (const id of ['docs', 'tasks', 'expenses', 'gear', 'memories']) {
+      const t = h.table(id); if (!t) continue;
+      const rows = (h.rows[id] || []).filter(r => !r._sample && hit(t.fields.filter(f => !['photo', 'media', 'file'].includes(f.type)).map(f => r[f.id]).join(' ')));
+      if (rows.length) groups.push(`<section class="section"><div class="section__head"><h2>${h.esc(t.label)}</h2><small class="muted">${rows.length}</small></div><div class="list">${rows.slice(0, 30).map(r => h.itemHtml(t, r)).join('')}</div></section>`);
+    }
+    const msgs = (h.rows.chat || []).filter(m => hit(`${m.text || ''} ${m.by || ''}`)).sort((a, c) => new Date(c.created_at) - new Date(a.created_at));
+    if (msgs.length) groups.push(`<section class="section"><div class="section__head"><h2>הודעות בקבוצה</h2><small class="muted">${msgs.length}</small></div><div class="list">${msgs.slice(0, 30).map(m => `<a class="item" href="#/x/chat"><span class="item__av">${h.icon('chat')}</span><span class="item__main"><b>${h.esc(m.by || '')}</b><small class="gs-msg">${h.esc(String(m.text || '').slice(0, 140))}</small></span><span class="item__end"><small>${h.esc(h.relDay(m.created_at))}</small></span></a>`).join('')}</div></section>`);
+    return groups.length ? groups.join('') : `<div class="empty"><b>לא נמצא כלום</b>נסו מילה אחרת או קצרה יותר.</div>`;
+  }
+  L.view('search', (params, h) => `${h.top('חיפוש', 'בכל האפליקציה', '#/')}
+      <div class="search">${h.icon('search')}<input type="search" data-gsearch data-keep value="${h.esc(gq)}" placeholder="מה מחפשים?" aria-label="חיפוש בכל האפליקציה" autocomplete="off"></div>
+      <div class="gs-results">${searchResults(h)}</div>`);
+  document.addEventListener('input', e => {
+    const s = e.target.closest('[data-gsearch]');
+    if (!s) return;
+    gq = s.value;
+    const box = document.querySelector('.gs-results');
+    if (box) box.innerHTML = searchResults(h0);
+  });
+  // כשנכנסים לחיפוש, המקלדת נפתחת מיד
+  window.addEventListener('hashchange', () => { if (location.hash.startsWith('#/x/search')) setTimeout(() => { const i = document.querySelector('[data-gsearch]'); if (i && !gq) i.focus(); }, 60); });
 
   // ---------- אלבום ----------
   function tile(h, m) {
