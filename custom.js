@@ -338,6 +338,52 @@
       <p class="muted album-note">רק תמונות וסרטונים מהטיול. קבלות וחשבוניות מצרפים להוצאה, לא לכאן.</p>`;
   });
 
+  // ---------- מוזיקה לסרט הטיול: לחן מקורי שנבנה בדפדפן (בלי זכויות יוצרים) ----------
+  function tripMusic() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    const ctx = new AC();
+    const master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+    const comp = ctx.createDynamicsCompressor(); comp.connect(master);
+    const verb = ctx.createConvolver();
+    { const len = ctx.sampleRate * 2.2, b = ctx.createBuffer(2, len, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); } verb.buffer = b; }
+    const wet = ctx.createGain(); wet.gain.value = 0.22; verb.connect(wet); wet.connect(comp);
+    const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); { const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const BPM = 116, B = 60 / BPM, S = B / 4;
+    const f = m => 440 * Math.pow(2, (m - 69) / 12);
+    // A  E  F#m D  (שמח ואנרגטי)
+    const CH = [[57, 61, 64, 69], [52, 56, 59, 64], [54, 57, 61, 66], [50, 54, 57, 62]];
+    const BASS = [45, 40, 42, 38];
+    const MEL = [[76, 0, 73, 0, 71, 73, 0, 76], [76, 0, 75, 71, 0, 68, 71, 0], [73, 0, 76, 0, 78, 76, 73, 0], [74, 0, 73, 71, 69, 0, 71, 0]];
+    function tone(type, freq, t, dur, vol, { cut = 4000, a = 0.005, send = 0.3, detune = 0 } = {}) {
+      const o = ctx.createOscillator(), g = ctx.createGain(), lp = ctx.createBiquadFilter();
+      o.type = type; o.frequency.value = freq; o.detune.value = detune; lp.type = 'lowpass'; lp.frequency.value = cut;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+      o.connect(lp); lp.connect(g); g.connect(comp);
+      if (send) { const sg = ctx.createGain(); sg.gain.value = send; g.connect(sg); sg.connect(verb); }
+      o.start(t); o.stop(t + dur + 0.05);
+    }
+    function kick(t) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12); g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35); o.connect(g); g.connect(comp); o.start(t); o.stop(t + 0.4); }
+    function hiss(t, dur, vol, hp, bp) { const n = ctx.createBufferSource(), g = ctx.createGain(), fl = ctx.createBiquadFilter(); n.buffer = noise; fl.type = bp ? 'bandpass' : 'highpass'; fl.frequency.value = hp; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); n.connect(fl); fl.connect(g); g.connect(comp); if (bp) { const sg = ctx.createGain(); sg.gain.value = 0.25; g.connect(sg); sg.connect(verb); } n.start(t); n.stop(t + dur + 0.02); }
+    let step = 0, next = ctx.currentTime + 0.1, timer = null;
+    function schedule() {
+      while (next < ctx.currentTime + 0.25) {
+        const bar = Math.floor(step / 16), s16 = step % 16, c = bar % 4, sect = Math.floor(bar / 8) % 2, t = next;
+        if (s16 === 0) for (const m of CH[c]) tone('sawtooth', f(m), t, B * 4.1, 0.035, { cut: 1400, a: 0.25, send: 0.5, detune: (Math.random() - 0.5) * 10 });
+        if (s16 % 2 === 0) tone('triangle', f(BASS[c] + (s16 % 8 === 6 ? 12 : 0)), t, S * 1.8, 0.32, { cut: 900, send: 0 });
+        if (bar >= 2) { const arp = CH[c][[0, 1, 2, 3, 2, 1, 2, 3][s16 % 8]] + 12; tone('triangle', f(arp), t, S * 1.5, 0.06, { cut: 5000, send: 0.35 }); }
+        if (bar >= 4) { if (s16 % 4 === 0) kick(t); if (s16 % 8 === 4) hiss(t, 0.18, 0.35, 1600, true); if (s16 % 2 === 1) hiss(t, 0.05, 0.12, 8000); }
+        if (sect === 1 && s16 % 2 === 0) { const m = MEL[c][s16 / 2]; if (m) tone('square', f(m), t, S * 3, 0.045, { cut: 3200, send: 0.45 }); }
+        step++; next += S;
+      }
+    }
+    return {
+      start() { ctx.resume(); master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setValueAtTime(0, ctx.currentTime); master.gain.linearRampToValueAtTime(0.55, ctx.currentTime + 2); next = ctx.currentTime + 0.1; timer = setInterval(schedule, 60); schedule(); },
+      level(v) { master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setTargetAtTime(v, ctx.currentTime, 0.25); },
+      stop() { master.gain.setTargetAtTime(0, ctx.currentTime, 0.4); setTimeout(() => { clearInterval(timer); ctx.close(); }, 1500); }
+    };
+  }
+
   // ---------- סרט הטיול: מצגת על כל המסך ----------
   let show = null;
   function slides(h) {
@@ -352,13 +398,14 @@
     if (!items.length) return;
     const el = document.createElement('div');
     el.className = 'show';
-    el.innerHTML = `<div class="show__bars">${items.map(() => '<i><b></b></i>').join('')}</div><div class="show__stage"></div><button class="show__x" aria-label="סגירה">×</button><button class="show__snd" aria-label="קול">🔇</button>`;
+    el.innerHTML = `<div class="show__bars">${items.map(() => '<i><b></b></i>').join('')}</div><div class="show__stage"></div><button class="show__x" aria-label="סגירה">×</button><button class="show__snd" aria-label="קול">🔊</button>`;
     document.body.append(el);
     document.body.style.overflow = 'hidden';
-    show = { el, items, i: Math.max(0, start || 0), timer: null, muted: true, paused: false };
+    show = { el, items, i: Math.max(0, start || 0), timer: null, muted: false, paused: false, music: tripMusic() };
+    if (show.music) show.music.start();
     el.addEventListener('click', e => {
       if (e.target.closest('.show__x')) return closeShow();
-      if (e.target.closest('.show__snd')) { show.muted = !show.muted; e.target.textContent = show.muted ? '🔇' : '🔊'; const v = el.querySelector('video'); if (v) v.muted = show.muted; return; }
+      if (e.target.closest('.show__snd')) { show.muted = !show.muted; e.target.textContent = show.muted ? '🔇' : '🔊'; const v = el.querySelector('video'); if (v) v.muted = show.muted; mix(); return; }
       const x = e.clientX / window.innerWidth;
       go(x > 0.5 ? -1 : 1); // מימין לשמאל: לחיצה בצד שמאל מתקדמת
     });
@@ -366,7 +413,8 @@
     render(0);
   }
   function keys(e) { if (!show) return; if (e.key === 'Escape') closeShow(); if (e.key === 'ArrowLeft') go(1); if (e.key === 'ArrowRight') go(-1); }
-  function closeShow() { if (!show) return; clearTimeout(show.timer); show.el.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', keys); show = null; }
+  function mix() { if (!show || !show.music) return; const v = show.el.querySelector('video'); show.music.level(show.muted ? 0 : v ? 0.12 : 0.55); }
+  function closeShow() { if (!show) return; if (show.music) show.music.stop(); clearTimeout(show.timer); show.el.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', keys); show = null; }
   function go(d) { if (!show) return; const n = show.i + d; if (n >= show.items.length) return closeShow(); show.i = Math.max(0, n); render(); }
   function render() {
     const s = show; clearTimeout(s.timer);
@@ -380,6 +428,7 @@
       const meta = `<div class="show__meta">${m.caption ? `<b>${h.esc(m.caption)}</b>` : ''}<small>${h.esc(m.by ? 'צילם ' + m.by : '')}</small></div>`;
       stage.innerHTML = h.isVideo(m.media) ? `<video src="${h.esc(m.media)}" playsinline autoplay ${s.muted ? 'muted' : ''}></video>${meta}` : `<img src="${h.esc(m.media)}" alt="">${meta}`;
     }
+    mix();
     const dur = it.card ? 2600 : 4500;
     const bar = s.el.querySelector('.show__bars i.on b');
     const v = stage.querySelector('video');
