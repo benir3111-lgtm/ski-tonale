@@ -553,3 +553,8 @@ button.status.cycle { border: 0; cursor: pointer; min-height: 36px; padding: 0 1
 .bulk .chip-btn { padding: 5px 12px; font-size: 14px; }
 .bulk-all { margin-top: 10px; padding: 10px 12px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .bulk-all .bulk { margin: 0; }
+/* מעבר בהחלקה */
+html[data-swipe="next"] .app { animation: swipe-next .28s ease-out; }
+html[data-swipe="prev"] .app { animation: swipe-prev .28s ease-out; }
+@keyframes swipe-next { from { transform: translateX(-28%); opacity: .3; } }
+@keyframes swipe-prev { from { transform: translateX(28%); opacity: .3; } }

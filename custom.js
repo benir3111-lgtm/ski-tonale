@@ -618,3 +618,31 @@
     h0.toast(failed ? `עלו ${done}, ${failed} לא עלו` : `עלו ${done} קבצים לאלבום`);
   });
 })();
+
+// ---------- החלקה בין המסכים של הסרגל התחתון ----------
+(function () {
+  const app = document.getElementById('app');
+  if (!app) return;
+  let x0 = 0, y0 = 0, t0 = 0, ok = false;
+  // לא מחליקים בתוך דברים שגוללים לרוחב או שמקלידים בהם
+  const SKIP = 'input, textarea, select, .chips, .album--strip, .board, .seg-view, .bulk, .show, .emoji-panel, .chat-bar, .toast, video';
+  app.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1 || e.target.closest(SKIP)) { ok = false; return; }
+    const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; t0 = Date.now(); ok = true;
+  }, { passive: true });
+  app.addEventListener('touchend', e => {
+    if (!ok) return; ok = false;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - x0, dy = t.clientY - y0;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6 || Date.now() - t0 > 700) return;
+    const links = [...document.querySelectorAll('.nav a')];
+    const cur = links.findIndex(a => a.classList.contains('on'));
+    if (cur < 0 || (location.hash || '#/') !== links[cur].getAttribute('href')) return; // רק במסכים הראשיים
+    // מימין לשמאל: החלקה ימינה מביאה את המסך הבא (שמשמאל), שמאלה את הקודם
+    const next = cur + (dx > 0 ? 1 : -1);
+    if (next < 0 || next >= links.length) return;
+    document.documentElement.dataset.swipe = dx > 0 ? 'next' : 'prev';
+    location.hash = links[next].getAttribute('href');
+    setTimeout(() => { delete document.documentElement.dataset.swipe; }, 350);
+  }, { passive: true });
+})();
