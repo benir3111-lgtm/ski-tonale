@@ -546,3 +546,4 @@ button.status.cycle { border: 0; cursor: pointer; min-height: 36px; padding: 0 1
 .show__x, .show__snd { position: absolute; z-index: 2; top: calc(22px + env(safe-area-inset-top)); width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgb(0 0 0 / .4); color: #fff; font-size: 26px; line-height: 1; cursor: pointer; }
 .show__x { inset-inline-start: 12px; }
 .show__snd { inset-inline-end: 12px; font-size: 18px; }
+.nav a span { line-height: 1.1; text-align: center; }
