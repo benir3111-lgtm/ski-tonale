@@ -619,30 +619,70 @@
   });
 })();
 
-// ---------- החלקה בין המסכים של הסרגל התחתון ----------
+// ---------- החלקה בין המסכים של הסרגל התחתון: המסך זז עם האצבע ----------
 (function () {
   const app = document.getElementById('app');
   if (!app) return;
-  let x0 = 0, y0 = 0, t0 = 0, ok = false;
-  // לא מחליקים בתוך דברים שגוללים לרוחב או שמקלידים בהם
-  const SKIP = 'input, textarea, select, .chips, .album--strip, .board, .seg-view, .bulk, .show, .emoji-panel, .chat-bar, .toast, video';
-  app.addEventListener('touchstart', e => {
-    if (e.touches.length !== 1 || e.target.closest(SKIP)) { ok = false; return; }
-    const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; t0 = Date.now(); ok = true;
-  }, { passive: true });
-  app.addEventListener('touchend', e => {
-    if (!ok) return; ok = false;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - x0, dy = t.clientY - y0;
-    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6 || Date.now() - t0 > 700) return;
+  const SKIP = 'input, textarea, select, .chips, .album--strip, .board, .seg-view, .bulk, .show, .emoji-panel, .chat-bar, .toast, video, .nav';
+  const EASE = 'cubic-bezier(.22,.8,.26,1)';
+  let st = null;
+  const page = () => app.querySelector('.app');
+  function tabs() {
     const links = [...document.querySelectorAll('.nav a')];
     const cur = links.findIndex(a => a.classList.contains('on'));
-    if (cur < 0 || (location.hash || '#/') !== links[cur].getAttribute('href')) return; // רק במסכים הראשיים
-    // מימין לשמאל: החלקה ימינה מביאה את המסך הבא (שמשמאל), שמאלה את הקודם
-    const next = cur + (dx > 0 ? 1 : -1);
-    if (next < 0 || next >= links.length) return;
-    document.documentElement.dataset.swipe = dx > 0 ? 'next' : 'prev';
-    location.hash = links[next].getAttribute('href');
-    setTimeout(() => { delete document.documentElement.dataset.swipe; }, 350);
+    if (cur < 0 || (location.hash || '#/') !== links[cur].getAttribute('href')) return null; // רק במסכים הראשיים
+    return { links, cur };
+  }
+  function setX(el, x, ms) {
+    el.style.transition = ms ? `transform ${ms}ms ${EASE}, opacity ${ms}ms ${EASE}` : 'none';
+    el.style.transform = x ? `translate3d(${x}px,0,0)` : '';
+    el.style.opacity = x ? String(Math.max(0.55, 1 - Math.abs(x) / window.innerWidth * 0.6)) : '';
+  }
+  app.addEventListener('touchstart', e => {
+    st = null;
+    if (e.touches.length !== 1 || e.target.closest(SKIP) || document.querySelector('.show')) return;
+    const nav = tabs();
+    if (!nav || !page()) return;
+    const t = e.touches[0];
+    st = { x0: t.clientX, y0: t.clientY, t0: performance.now(), dx: 0, axis: '', nav, last: [] };
   }, { passive: true });
+  app.addEventListener('touchmove', e => {
+    if (!st) return;
+    const t = e.touches[0];
+    const dx = t.clientX - st.x0, dy = t.clientY - st.y0;
+    if (!st.axis) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; st.axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y'; }
+    if (st.axis !== 'x') return;
+    e.preventDefault();
+    const next = st.nav.cur + (dx > 0 ? 1 : -1);
+    const edge = next < 0 || next >= st.nav.links.length;
+    st.dx = edge ? dx * 0.22 : dx; // בקצה: התנגדות קלה
+    st.last.push([performance.now(), t.clientX]); if (st.last.length > 5) st.last.shift();
+    setX(page(), st.dx, 0);
+  }, { passive: false });
+  function end() {
+    if (!st || st.axis !== 'x') { st = null; return; }
+    const s = st; st = null;
+    const el = page(); if (!el) return;
+    const w = window.innerWidth;
+    const [a, b] = [s.last[0], s.last[s.last.length - 1]];
+    const v = a && b && b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) : 0; // פיקסלים למילישנייה
+    const next = s.nav.cur + (s.dx > 0 ? 1 : -1);
+    const go = next >= 0 && next < s.nav.links.length && (Math.abs(s.dx) > w * 0.28 || (Math.abs(v) > 0.45 && Math.sign(v) === Math.sign(s.dx)));
+    if (!go) { setX(el, 0, 260); return; }
+    const dir = s.dx > 0 ? 1 : -1;
+    setX(el, dir * w, 170);
+    setTimeout(() => {
+      const obs = new MutationObserver(() => {
+        obs.disconnect();
+        const np = page(); if (!np) return;
+        setX(np, -dir * w * 0.35, 0);
+        np.style.opacity = '0.6';
+        requestAnimationFrame(() => requestAnimationFrame(() => { setX(np, 0, 280); setTimeout(() => { np.style.transition = ''; }, 300); }));
+      });
+      obs.observe(app, { childList: true });
+      location.hash = s.nav.links[next].getAttribute('href');
+    }, 150);
+  }
+  app.addEventListener('touchend', end, { passive: true });
+  app.addEventListener('touchcancel', () => { if (st && page()) setX(page(), 0, 200); st = null; }, { passive: true });
 })();
