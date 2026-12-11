@@ -219,7 +219,7 @@
     const noDate = open.filter(t => !t.due).slice(0, Math.max(0, 4 - next.length));
     // תמונות מהאלבום + קבלות שצורפו להוצאות, מהחדש לישן
     const mem = [
-      ...(h.rows.memories || []).map(m => ({ at: m.created_at, href: `#/t/memories/${m.id}`, html: tile(h, m) })),
+      ...tripMedia(h).map(m => ({ at: m.created_at, href: `#/t/memories/${m.id}`, html: tile(h, m) })),
       ...(h.rows.expenses || []).filter(e => e.receipt && !e._sample).map(e => ({ at: e.updated_at || e.created_at, href: `#/t/expenses/${e.id}`, html: `<img src="${h.esc(e.receipt)}" alt="" loading="lazy"><span class="tile__tag">קבלה · ${h.esc(e.what || '')}</span>` }))
     ].sort((a, c) => new Date(c.at) - new Date(a.at)).slice(0, 6);
     const tT = h.table('tasks');
@@ -279,23 +279,121 @@
     if (!m.media) return `<span class="tile__empty">${h.icon('camera')}</span>`;
     return h.isVideo(m.media) ? `<video src="${h.esc(m.media)}#t=0.1" muted playsinline preload="metadata"></video><span class="tile__play">▶</span>` : `<img src="${h.esc(m.media)}" alt="${h.esc(m.caption || '')}" loading="lazy">`;
   }
-  L.view('album', (params, h) => {
-    const all = h.rows.memories || [];
+  // ---------- האלבום של הטיול ----------
+  // רק תמונות וסרטונים מהטיול: קבלות שצורפו להוצאות לא נכנסות לאלבום
+  function tripMedia(h) {
+    const receipts = new Set((h.rows.expenses || []).map(e => e.receipt).filter(Boolean));
+    return (h.rows.memories || []).filter(m => m.media && !receipts.has(m.media));
+  }
+  const dayKey = m => m.day ? String(m.day).slice(0, 10) : isoDay(m.created_at);
+  const byTime = (a, b) => (dayKey(a).localeCompare(dayKey(b))) || (new Date(a.created_at) - new Date(b.created_at));
+  const DAY_NAMES = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
+  function chapters(h) {
     const from = parseDay(h.trip.from);
-    const byDay = {};
-    for (const m of all) { const k = m.day ? String(m.day).slice(0, 10) : isoDay(m.created_at); (byDay[k] = byDay[k] || []).push(m); }
-    const days = Object.keys(byDay).sort().reverse();
-    const label = k => { const n = Math.round((parseDay(k) - from) / DAY) + 1; return (n >= 1 && n <= tripState(h.trip).total ? `יום ${n} · ` : '') + shortDate(k); };
-    const vids = all.filter(m => h.isVideo(m.media)).length;
-    return `${h.top('תיעוד', `${all.length - vids} תמונות · ${vids} סרטונים`)}
-      <label class="upload-many card">${h.icon('camera')}<span><b>העלאת כמה תמונות וסרטונים בבת אחת</b><small>בוחרים מהגלריה, והכל עולה לאלבום המשותף</small></span><input type="file" accept="image/*,video/*" multiple data-many hidden></label>
+    const st = tripState(h.trip);
+    const media = tripMedia(h).sort(byTime);
+    const groups = new Map();
+    const push = (key, title, sub, m) => { if (!groups.has(key)) groups.set(key, { key, title, sub, items: [] }); if (m) groups.get(key).items.push(m); };
+    const before = media.filter(m => parseDay(dayKey(m)) < from);
+    if (before.length) for (const m of before) push('before', 'לפני הטיול', 'ההכנות', m);
+    for (let n = 1; n <= st.total; n++) {
+      const d = new Date(from.getTime() + (n - 1) * DAY);
+      const k = isoDay(d);
+      const sub = n === 1 ? 'טסים, נוחתים ועולים להר' : n === st.total ? 'יום אחרון וטיסה הביתה' : 'יום על המסלולים';
+      push(k, `יום ${n} · ${DAY_NAMES[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}`, sub, null);
+      for (const m of media.filter(x => dayKey(x) === k)) groups.get(k).items.push(m);
+    }
+    const after = media.filter(m => parseDay(dayKey(m)) > new Date(from.getTime() + (st.total - 1) * DAY));
+    for (const m of after) push('after', 'אחרי הטיול', 'הזיכרונות ממשיכים', m);
+    return { list: [...groups.values()], media, st };
+  }
+  L.view('album', (params, h) => {
+    const { list, media, st } = chapters(h);
+    const vids = media.filter(m => h.isVideo(m.media)).length;
+    const days = list.filter(c => c.key.length === 10 && c.items.length).length;
+    const counts = h.people.map(p => [p, media.filter(m => m.by === p).length]);
+    const cover = media.find(m => !h.isVideo(m.media));
+    const today = isoDay(new Date());
+    const chapterHtml = c => {
+      const future = c.key.length === 10 && c.key > today;
+      if (!c.items.length) return `<section class="chap chap--empty"><div class="chap__head"><h2>${h.esc(c.title)}</h2><small>${h.esc(c.sub)}</small></div><p class="muted">${future ? 'הדף הזה מחכה לכם.' : 'עוד אין תמונות מהיום הזה. לא מאוחר להעלות.'}</p></section>`;
+      return `<section class="chap"><div class="chap__head"><h2>${h.esc(c.title)}</h2><small>${h.esc(c.sub)} · ${c.items.length}</small></div>
+        <div class="album album--chap">${c.items.map((m, i) => `<a class="tile ${i === 0 ? 'tile--big' : ''}" href="#/t/memories/${h.esc(m.id)}">${tile(h, m)}${m.caption && i === 0 ? `<span class="tile__tag">${h.esc(m.caption)}</span>` : ''}</a>`).join('')}</div></section>`;
+    };
+    return `${h.top('האלבום שלנו', 'טונלה 2026')}
+      <section class="album-hero" ${cover ? `style="--cover:url('${h.esc(cover.media)}')"` : ''}>
+        <div class="album-hero__in">
+          <small>${h.esc(h.trip.place)} · <span class="ltr">${parseDay(h.trip.from).getDate()}–${parseDay(h.trip.to).getDate()}.${parseDay(h.trip.to).getMonth() + 1}.${parseDay(h.trip.to).getFullYear()}</span></small>
+          <h2>טונלה 2026</h2>
+          <p>${h.esc(h.people.join(', ').replace(/, ([^,]*)$/, ' ו$1'))}</p>
+          <div class="album-hero__stats"><span><b>${media.length - vids}</b> תמונות</span><span><b>${vids}</b> סרטונים</span><span><b>${days}</b>/${st.total} ימים מתועדים</span></div>
+          ${media.length ? `<button class="btn btn--primary" data-show="0">▶ סרט הטיול</button>` : ''}
+        </div>
+      </section>
       <div class="pick-row pick-row--big"><label class="btn btn--primary">${h.icon('camera')}צילום תמונה<input type="file" accept="image/*" capture="environment" data-many hidden></label><label class="btn btn--primary">${h.icon('video')}צילום סרטון<input type="file" accept="video/*" capture="environment" data-many hidden></label></div>
+      <label class="upload-many card">${h.icon('image')}<span><b>העלאה מהגלריה</b><small>אפשר לבחור הרבה תמונות וסרטונים בבת אחת. הם מסתדרים לבד לפי יום הצילום.</small></span><input type="file" accept="image/*,video/*" multiple data-many hidden></label>
       <p class="muted upload-status" data-upload-status hidden></p>
-      ${days.length ? days.map(k => `<section class="section"><div class="section__head"><h2>${h.esc(label(k))}</h2><small class="muted">${byDay[k].length}</small></div>
-        <div class="album">${byDay[k].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).map(m => `<a class="tile" href="#/t/memories/${h.esc(m.id)}">${tile(h, m)}</a>`).join('')}</div></section>`).join('')
-        : `<div class="empty" style="margin-top:14px"><b>האלבום מחכה לכם</b>כל תמונה וסרטון שאחד מכם מעלה מופיעים כאן אצל כולם, מסודרים לפי ימי הטיול.</div>`}
-      <a class="fab" href="#/t/memories/new">${h.icon('camera')}תמונה או סרטון</a>`;
+      ${media.length ? `<p class="album-who">${counts.map(([p, n]) => `<span><b>${h.esc(p)}</b> ${n}</span>`).join('')}</p>` : ''}
+      ${list.map(chapterHtml).join('')}
+      <p class="muted album-note">רק תמונות וסרטונים מהטיול. קבלות וחשבוניות מצרפים להוצאה, לא לכאן.</p>`;
   });
+
+  // ---------- סרט הטיול: מצגת על כל המסך ----------
+  let show = null;
+  function slides(h) {
+    const { list } = chapters(h);
+    const out = [];
+    for (const c of list) { if (!c.items.length) continue; out.push({ card: true, title: c.title, sub: c.sub }); for (const m of c.items) out.push({ m }); }
+    out.push({ card: true, title: 'טונלה 2026', sub: 'אבי, ברוך ובני. עד הטיול הבא.' });
+    return out;
+  }
+  function openShow(start) {
+    const items = slides(h0);
+    if (!items.length) return;
+    const el = document.createElement('div');
+    el.className = 'show';
+    el.innerHTML = `<div class="show__bars">${items.map(() => '<i><b></b></i>').join('')}</div><div class="show__stage"></div><button class="show__x" aria-label="סגירה">×</button><button class="show__snd" aria-label="קול">🔇</button>`;
+    document.body.append(el);
+    document.body.style.overflow = 'hidden';
+    show = { el, items, i: Math.max(0, start || 0), timer: null, muted: true, paused: false };
+    el.addEventListener('click', e => {
+      if (e.target.closest('.show__x')) return closeShow();
+      if (e.target.closest('.show__snd')) { show.muted = !show.muted; e.target.textContent = show.muted ? '🔇' : '🔊'; const v = el.querySelector('video'); if (v) v.muted = show.muted; return; }
+      const x = e.clientX / window.innerWidth;
+      go(x > 0.5 ? -1 : 1); // מימין לשמאל: לחיצה בצד שמאל מתקדמת
+    });
+    document.addEventListener('keydown', keys);
+    render(0);
+  }
+  function keys(e) { if (!show) return; if (e.key === 'Escape') closeShow(); if (e.key === 'ArrowLeft') go(1); if (e.key === 'ArrowRight') go(-1); }
+  function closeShow() { if (!show) return; clearTimeout(show.timer); show.el.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', keys); show = null; }
+  function go(d) { if (!show) return; const n = show.i + d; if (n >= show.items.length) return closeShow(); show.i = Math.max(0, n); render(); }
+  function render() {
+    const s = show; clearTimeout(s.timer);
+    const it = s.items[s.i];
+    s.el.querySelectorAll('.show__bars i').forEach((b, k) => { b.className = k < s.i ? 'done' : k === s.i ? 'on' : ''; const f = b.firstChild; f.style.transitionDuration = '0ms'; f.style.width = k < s.i ? '100%' : '0'; });
+    const stage = s.el.querySelector('.show__stage');
+    const h = h0;
+    if (it.card) stage.innerHTML = `<div class="show__card"><small>${h.esc(it.sub)}</small><h2>${h.esc(it.title)}</h2></div>`;
+    else {
+      const m = it.m;
+      const meta = `<div class="show__meta">${m.caption ? `<b>${h.esc(m.caption)}</b>` : ''}<small>${h.esc(m.by ? 'צילם ' + m.by : '')}</small></div>`;
+      stage.innerHTML = h.isVideo(m.media) ? `<video src="${h.esc(m.media)}" playsinline autoplay ${s.muted ? 'muted' : ''}></video>${meta}` : `<img src="${h.esc(m.media)}" alt="">${meta}`;
+    }
+    const dur = it.card ? 2600 : 4500;
+    const bar = s.el.querySelector('.show__bars i.on b');
+    const v = stage.querySelector('video');
+    if (v) {
+      v.addEventListener('loadedmetadata', () => { if (bar) bar.style.transitionDuration = (v.duration || 6) + 's'; requestAnimationFrame(() => bar && (bar.style.width = '100%')); });
+      v.addEventListener('ended', () => go(1));
+      v.addEventListener('error', () => { s.timer = setTimeout(() => go(1), 1500); });
+    } else {
+      if (bar) { bar.style.transitionDuration = dur + 'ms'; requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = '100%'; })); }
+      s.timer = setTimeout(() => go(1), dur);
+    }
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-show]'); if (b) { e.preventDefault(); openShow(Number(b.dataset.show) || 0); } });
+  window.addEventListener('hashchange', closeShow);
 
 
   // ---------- קבוצה: הודעות לשלושתכם ----------

@@ -507,3 +507,42 @@ button.status.cycle { border: 0; cursor: pointer; min-height: 36px; padding: 0 1
 .bd-p b { font-size: 17px; }
 .bd-p small { color: var(--muted); font-size: 12.5px; }
 .tile__tag { position: absolute; inset: auto 6px 6px 6px; padding: 3px 8px; border-radius: 999px; background: rgb(0 0 0 / .62); color: #fff; font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* האלבום של הטיול */
+.album-hero { position: relative; margin-top: 8px; border-radius: 24px; overflow: hidden; min-height: 300px; display: flex; align-items: flex-end; color: #fff; background: #1C2433 var(--cover, none) center / cover no-repeat; }
+.album-hero::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(10 14 24 / .05) 20%, rgb(10 14 24 / .82) 100%); }
+.album-hero__in { position: relative; display: grid; gap: 6px; padding: 22px 20px; width: 100%; }
+.album-hero__in small { opacity: .85; font-weight: 700; }
+.album-hero__in h2 { margin: 0; font-size: 40px; line-height: 1; letter-spacing: -.02em; }
+.album-hero__in p { margin: 0; font-size: 17px; opacity: .92; }
+.album-hero__stats { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 6px 0 8px; font-size: 14px; }
+.album-hero__stats b { font-size: 20px; }
+.album-hero .btn { justify-self: start; }
+.album-who { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 0; font-size: 14px; color: var(--muted); }
+.album-who span { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); }
+.chap { margin-top: 26px; }
+.chap__head { display: grid; gap: 1px; border-inline-start: 4px solid var(--accent); padding-inline-start: 10px; }
+.chap__head h2 { margin: 0; font-size: 21px; }
+.chap__head small { color: var(--muted); }
+.chap--empty p { margin: 8px 0 0; padding: 14px; border-radius: 14px; border: 1.5px dashed var(--line); text-align: center; }
+.album--chap { grid-auto-flow: dense; }
+.tile--big { grid-column: span 2; grid-row: span 2; }
+.album-note { margin: 28px 0 10px; text-align: center; font-size: 14px; }
+/* סרט הטיול */
+.show { position: fixed; inset: 0; z-index: 100; background: #000; color: #fff; display: grid; user-select: none; }
+.show__stage { position: absolute; inset: 0; display: grid; place-items: center; }
+.show__stage img, .show__stage video { max-width: 100%; max-height: 100%; object-fit: contain; animation: show-in .6s ease; }
+.show__stage img { animation: show-in .6s ease, show-zoom 5s ease-out forwards; }
+@keyframes show-in { from { opacity: 0; } }
+@keyframes show-zoom { to { transform: scale(1.06); } }
+.show__card { display: grid; gap: 8px; text-align: center; padding: 24px; animation: show-in .6s ease; }
+.show__card h2 { margin: 0; font-size: 42px; line-height: 1.05; color: #F9B914; }
+.show__card small { font-size: 17px; opacity: .85; }
+.show__meta { position: absolute; inset: auto 0 0 0; display: grid; gap: 2px; padding: 40px 20px calc(24px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(0 0 0 / .7)); }
+.show__meta b { font-size: 19px; }
+.show__meta small { opacity: .8; }
+.show__bars { position: absolute; z-index: 2; inset: calc(10px + env(safe-area-inset-top)) 10px auto 10px; display: flex; gap: 3px; direction: rtl; }
+.show__bars i { flex: 1; height: 3px; border-radius: 3px; background: rgb(255 255 255 / .3); overflow: hidden; }
+.show__bars b { display: block; height: 100%; width: 0; background: #fff; transition-property: width; transition-timing-function: linear; }
+.show__x, .show__snd { position: absolute; z-index: 2; top: calc(22px + env(safe-area-inset-top)); width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgb(0 0 0 / .4); color: #fff; font-size: 26px; line-height: 1; cursor: pointer; }
+.show__x { inset-inline-start: 12px; }
+.show__snd { inset-inline-end: 12px; font-size: 18px; }
