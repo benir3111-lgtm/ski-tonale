@@ -33,7 +33,7 @@ window.BLUEPRINT = {
         ] },
         { id: 'date', label: 'תאריך', type: 'date', defaultToday: true },
         { id: 'receipt', label: 'קבלה', type: 'photo' },
-        { id: 'notes', label: 'הערות', type: 'longtext' }
+        { id: 'notes', label: 'פירוט והערות', type: 'longtext', hint: 'כל שורה עם מחיר בסוף נספרת לבד. לדוגמה: "בירה 12" או "פיצה 30 אבי" (רק על אבי). שורה בלי מחיר נשארת הערה.' }
       ]
     },
     {

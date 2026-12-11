@@ -21,6 +21,116 @@
     return { phase: 'after', big: String(total), label: 'ימים של טיול. איזה טיול היה', total };
   }
 
+  // ---------- פירוט: כל שורה שנגמרת במחיר נספרת ----------
+  const num = t => { t = String(t).trim(); if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, ''); else t = t.replace(',', '.'); return Number(t); };
+  const N = '(\\d+(?:[.,]\\d+)*)';
+  function parseLines(text, people, payer) {
+    const items = [], notes = [];
+    for (const raw of String(text || '').split(/\r?\n/)) {
+      let line = raw.trim();
+      if (!line) continue;
+      if (/סה["״]?כ|לכל אחד|מעביר ל/.test(line) || /:\s*$/.test(line)) { notes.push(raw); continue; }
+      let who = '';
+      for (const p of people) { const re = new RegExp(`(^|[\\s(\\-–:,])${p}(?=$|[\\s),.:\\-–])`); if (re.test(line)) { who = p; line = line.replace(re, '$1').trim(); break; } }
+      if (!who && /(^|\s)אישי(\s|$)/.test(line)) { who = payer || ''; line = line.replace(/(^|\s)אישי(\s|$)/, ' ').trim(); }
+      line = line.replace(/(^|\s)(לכולם|כולם|שלושתנו)(\s|$)/, ' ').trim();
+      line = line.replace(/\s*(₪|€|ש["״]ח|שח|יורו|eur|euro)\.?\s*$/i, '').replace(/[\s\-–:,.]+$/, '').trim();
+      const end = line.match(new RegExp(`${N}$`));
+      if (!end || /\d:\d+$/.test(line)) { notes.push(raw); continue; }
+      let price = num(end[1]);
+      let name = line.slice(0, end.index).trim();
+      const eq = name.match(/=\s*$/);
+      if (eq) name = name.replace(/=\s*$/, '').trim();
+      const mul = name.match(new RegExp(`${N}\\s*[x×*]\\s*${N}\\s*$`, 'i'));
+      if (eq && mul) name = name.slice(0, mul.index).trim();
+      else if (mul) { price = num(mul[1]) * price; name = name.slice(0, mul.index).trim() || name; }
+      else { const m2 = name.match(new RegExp(`${N}\\s*[x×*]\\s*$`, 'i')); if (m2) { price = num(m2[1]) * price; name = name.slice(0, m2.index).trim(); } }
+      name = name.replace(/[\s\-–:=,]+$/, '').replace(/^[\s\-–:=,]+/, '').trim();
+      if (!isFinite(price) || price <= 0) { notes.push(raw); continue; }
+      items.push({ name: name || 'פריט', price: Math.round(price * 100) / 100, who: who || 'כולם' });
+    }
+    return { items, notes };
+  }
+  // כמה כל אחד צריך לשאת בהוצאה אחת
+  function shares(e, people) {
+    const a = +e.amount || 0;
+    const out = Object.fromEntries(people.map(p => [p, 0]));
+    if (e.split === 'הוצאה אישית') { if (people.includes(e.payer)) out[e.payer] = a; return { out, shared: 0, items: [] }; }
+    const { items } = parseLines(e.notes, people, e.payer);
+    let personal = 0;
+    for (const it of items) if (it.who !== 'כולם' && people.includes(it.who)) { out[it.who] += it.price; personal += it.price; }
+    const shared = Math.max(0, a - personal);
+    for (const p of people) out[p] += shared / people.length;
+    return { out, shared, items };
+  }
+  L.helpers.parseLines = parseLines;
+
+  // ---------- תצוגה חיה בטופס ההוצאה + חלוקה בדף ההוצאה ----------
+  const fmt = (n, c) => h0.money(Math.round(n * 100) / 100, c);
+  function splitHtml(e, opts = {}) {
+    const P = h0.people;
+    const c = e.currency || '€';
+    if (e.split === 'הוצאה אישית') return `<p class="muted">הוצאה אישית של ${h0.esc(e.payer || '')}. לא מתחלקת.</p>`;
+    const sh = shares(e, P);
+    const its = sh.items;
+    const sum = its.reduce((x, i) => x + i.price, 0);
+    const a = +e.amount || 0;
+    const rows = its.length ? `<div class="bd-list">${its.map(i => `<div class="bd-row"><span>${h0.esc(i.name)}</span>${i.who !== 'כולם' ? `<em class="bd-who">${h0.esc(i.who)}</em>` : ''}<b class="ltr">${h0.esc(fmt(i.price, c))}</b></div>`).join('')}</div>` : '';
+    const diff = its.length && a ? Math.round((a - sum) * 100) / 100 : 0;
+    const diffNote = diff && Math.abs(diff) >= 0.01 ? `<p class="muted bd-diff">${diff > 0 ? `${fmt(diff, c)} מהסכום לא מופיעים בפירוט, והם מתחלקים בין כולם.` : `הפירוט גבוה מהסכום ב-${fmt(-diff, c)}. כדאי לבדוק.`}</p>` : '';
+    const per = P.map(p => `<div class="bd-p ${p === e.payer ? 'payer' : ''}"><small>${h0.esc(p)}</small><b class="ltr">${h0.esc(fmt(sh.out[p], c))}</b>${p === e.payer ? '<small>שילם</small>' : (a ? `<small>מעביר ל${h0.esc(e.payer || '')}</small>` : '')}</div>`).join('');
+    return `${opts.title ? `<h3>${opts.title}</h3>` : ''}${rows}
+      ${its.length ? `<div class="bd-total"><span>${its.length} שורות בפירוט</span><b class="ltr">${h0.esc(fmt(sum, c))}</b></div>` : ''}${diffNote}
+      ${a ? `<div class="bd-per">${per}</div>` : ''}`;
+  }
+  function formValues(form) {
+    const v = n => form.querySelector(`[name="${n}"]:checked`)?.value ?? form.querySelector(`[name="${n}"]`)?.value ?? '';
+    return { amount: Number(String(v('amount')).replace(/[^\d.-]/g, '')) || 0, currency: v('currency') || '€', payer: v('payer'), split: v('split'), notes: v('notes') };
+  }
+  function refreshPreview(form, fromNotes) {
+    if (!form || form.dataset.form !== 'expenses') return;
+    const box = form.querySelector('[data-f="notes"]');
+    if (!box) return;
+    let pv = form.querySelector('.bd-preview');
+    if (!pv) { pv = document.createElement('div'); pv.className = 'bd-preview card'; box.append(pv); }
+    const e = formValues(form);
+    const its = parseLines(e.notes, h0.people, e.payer).items;
+    const amt = form.querySelector('[name="amount"]');
+    if (fromNotes && amt && its.length && (amt.dataset.auto === '1' || !amt.value)) {
+      amt.value = String(Math.round(its.reduce((x, i) => x + i.price, 0) * 100) / 100);
+      amt.dataset.auto = '1';
+      e.amount = Number(amt.value);
+    }
+    pv.hidden = !its.length && !e.amount;
+    pv.innerHTML = splitHtml(e, { title: 'ככה זה יתחלק' });
+  }
+  document.addEventListener('input', e => {
+    const form = e.target.closest('form[data-form="expenses"]');
+    if (!form) return;
+    if (e.target.name === 'amount') e.target.dataset.auto = '';
+    refreshPreview(form, e.target.name === 'notes');
+  });
+  document.addEventListener('change', e => { const form = e.target.closest('form[data-form="expenses"]'); if (form) refreshPreview(form, false); });
+  function decorateExpense() {
+    const m = (location.hash || '').match(/^#\/t\/expenses\/([^/?]+)$/);
+    const app = document.querySelector('#app .app');
+    if (!app) return;
+    if (m && m[1] !== 'new') {
+      if (app.querySelector('.bd-card')) return;
+      const e = (h0.rows.expenses || []).find(x => x.id === m[1]);
+      if (!e) return;
+      const sec = document.createElement('section');
+      sec.className = 'card bd-card';
+      sec.innerHTML = splitHtml(e, { title: 'החלוקה של ההוצאה הזו' });
+      const anchor = app.querySelector('.card, .detail, section');
+      if (anchor) anchor.after(sec); else app.append(sec);
+      return;
+    }
+    const form = app.querySelector('form[data-form="expenses"]');
+    if (form && !form.querySelector('.bd-preview')) refreshPreview(form, false);
+  }
+  new MutationObserver(decorateExpense).observe(document.getElementById('app'), { childList: true });
+
   // ---------- חישוב החשבון ----------
   function balances(h) {
     const P = h.people;
@@ -32,16 +142,19 @@
       const net = Object.fromEntries(P.map(p => [p, 0]));
       const personal = Object.fromEntries(P.map(p => [p, 0]));
       let total = 0;
+      const owes = Object.fromEntries(P.map(p => [p, 0]));
       for (const e of ex) {
         if ((e.currency || '€') !== c) continue;
         const a = +e.amount || 0;
         if (!a || !P.includes(e.payer)) continue;
         if (e.split === 'הוצאה אישית') { personal[e.payer] += a; continue; }
-        total += a;
+        const sh = shares(e, P);
+        total += sh.shared;
         paid[e.payer] += a;
+        for (const p of P) { owes[p] += sh.out[p]; personal[p] += sh.out[p] - sh.shared / P.length; }
       }
       const share = total / P.length;
-      for (const p of P) net[p] = paid[p] - share;
+      for (const p of P) net[p] = paid[p] - owes[p];
       for (const t of tr) {
         if ((t.currency || '€') !== c || !P.includes(t.from) || !P.includes(t.to)) continue;
         net[t.from] += +t.amount || 0;

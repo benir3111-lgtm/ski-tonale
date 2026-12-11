@@ -490,3 +490,19 @@ button.status.cycle { border: 0; cursor: pointer; min-height: 36px; padding: 0 1
 .pick-row--big { margin-top: 10px; }
 .pick-row--big .btn { flex: 1 1 140px; justify-content: center; }
 .chat-bar .icon-btn { width: 40px; min-width: 40px; }
+/* פירוט ההוצאה וחלוקה */
+.f-hint { display: block; margin: -2px 0 6px; font-size: 14px; line-height: 1.4; }
+.bd-preview, .bd-card { margin-top: 10px; display: grid; gap: 8px; }
+.bd-card { margin-top: 14px; }
+.bd-preview h3, .bd-card h3 { margin: 0; font-size: 17px; }
+.bd-list { display: grid; gap: 2px; max-height: 320px; overflow-y: auto; }
+.bd-row { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--line); font-size: 15px; }
+.bd-row span { flex: 1; }
+.bd-who { font-style: normal; font-size: 12.5px; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.bd-total { display: flex; justify-content: space-between; font-weight: 800; }
+.bd-diff { margin: 0; font-size: 14px; }
+.bd-per { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bd-p { display: grid; gap: 2px; text-align: center; padding: 10px 6px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); }
+.bd-p.payer { border-color: var(--accent); }
+.bd-p b { font-size: 17px; }
+.bd-p small { color: var(--muted); font-size: 12.5px; }
