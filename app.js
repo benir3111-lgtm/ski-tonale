@@ -630,11 +630,13 @@
       if (rows.length > 5 && !confirm(`לסמן ${rows.length} פריטים ${where} כ"${d.v}"?`)) return;
       const before = rows.map(r => ({ ...r }));
       el.disabled = true;
+      bulkBusy++;
       try {
         for (let i = 0; i < rows.length; i += 8) await Promise.all(rows.slice(i, i + 8).map(r => api.save(t.id, { ...r, [sf.id]: d.v })));
         render();
-        toast(`סומנו ${rows.length} פריטים כ"${d.v}"`, async () => { for (let i = 0; i < before.length; i += 8) await Promise.all(before.slice(i, i + 8).map(r => api.save(t.id, r))); render(); });
+        toast(`סומנו ${rows.length} פריטים כ"${d.v}"`, async () => { bulkBusy++; try { for (let i = 0; i < before.length; i += 8) await Promise.all(before.slice(i, i + 8).map(r => api.save(t.id, r))); } finally { bulkBusy--; } render(); });
       } catch (err) { toast(err.message || 'העדכון נכשל'); render(); }
+      finally { bulkBusy--; }
       return;
     }
     if (d.cycle) {
@@ -788,10 +790,11 @@
   }
   async function tripOk() { const { data } = await sb.rpc('ski_trip_ok', { code: tripCode }); return Boolean(data); }
   let pollTimer;
+  let bulkBusy = 0; // בזמן סימון של הרבה פריטים לא מרעננים, כדי שלא יופיע מצב חצי מעודכן
   let lastPoll = Date.now();
   function startPolling() {
     const tick = async () => {
-      if (document.hidden) return;
+      if (document.hidden || bulkBusy) return;
       const { parts } = parseRoute();
       const editing = parts[2] === 'new' || parts[3] === 'edit' || root.querySelector('input:focus:not([data-keep]), textarea:focus:not([data-keep])');
       if (editing) return;
