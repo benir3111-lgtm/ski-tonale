@@ -1,6 +1,6 @@
 // שומר את קבצי המערכת בטלפון, כדי שהיא תיפתח מהר גם עם קליטה חלשה.
 // הנתונים עצמם תמיד מגיעים מהענן.
-const CACHE = 'ski-tonale-v23';
+const CACHE = 'ski-tonale-v24';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'blueprint.js', 'config.js', 'custom.js', 'push.js', 'icon.svg', 'icon-512.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => {

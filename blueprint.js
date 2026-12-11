@@ -28,7 +28,7 @@ window.BLUEPRINT = {
         { id: 'split', label: 'מתחלק בין', type: 'select', options: ['שלושתנו', 'אבי וברוך', 'אבי ובני', 'ברוך ובני', 'הוצאה אישית'], required: true, default: 'שלושתנו' },
         { id: 'category', label: 'סוג', type: 'status', options: [
           { v: 'רכב ודלק', color: 'blue' }, { v: 'לינה', color: 'purple' }, { v: 'סקי פס', color: 'teal' },
-          { v: 'השכרת ציוד', color: 'orange' }, { v: 'סופר', color: 'green' }, { v: 'מסעדות', color: 'red' },
+          { v: 'השכרת ציוד', color: 'orange' }, { v: 'לימוד סקי', color: 'teal' }, { v: 'סופר', color: 'green' }, { v: 'מסעדות', color: 'red' },
           { v: 'טיסות', color: 'yellow' }, { v: 'אחר', color: 'gray' }
         ] },
         { id: 'date', label: 'תאריך', type: 'date', defaultToday: true },
