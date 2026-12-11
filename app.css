@@ -564,3 +564,8 @@ html, body { overscroll-behavior-x: none; }
 .search--link .i { position: static; }
 .gs-results { margin-top: 6px; }
 .gs-msg { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gs-hit { display: flex; flex-direction: column; gap: 4px; }
+.gs-hit + .gs-hit { margin-top: 6px; }
+.gs-where { display: flex; align-items: flex-start; gap: 6px; padding: 0 6px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.gs-where .i { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--accent); }
+.gs-where b { color: var(--ink); font-weight: 700; }

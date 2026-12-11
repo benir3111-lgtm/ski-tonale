@@ -328,13 +328,25 @@
     if (!words.length) return `<div class="empty"><b>מה מחפשים?</b>אפשר לחפש הוצאה, פריט בציוד, משימה, מסמך, תמונה או הודעה בקבוצה. למשל: רכב, סופר, טיסה, ברוך.</div>`;
     const hit = text => { const t = norm(text); return words.every(w => t.includes(w)); };
     const groups = [];
+    // איפה כל דבר נמצא באפליקציה, כדי שבפעם הבאה יודעים לבד
+    const PATH = {
+      docs: () => ['בית', 'מסמכים'],
+      tasks: () => ['משימות'],
+      expenses: () => ['הוצאות'],
+      gear: r => ['ציוד', r.category || 'בלי קטגוריה'],
+      memories: () => ['תיעוד מהטיול'],
+      chat: () => ['קבוצה']
+    };
+    const where = (id, r, fields) => `<div class="gs-where">${h.icon('map')}<span>נמצא ב: <b>${PATH[id](r).map(h.esc).join(' ‹ ')}</b>${fields.length ? ` · המילה מופיעה ב${h.esc(fields.join(', '))}` : ''}</span></div>`;
+    const anyHit = text => { const t = norm(text); return words.some(w => t.includes(w)); };
     for (const id of ['docs', 'tasks', 'expenses', 'gear', 'memories']) {
       const t = h.table(id); if (!t) continue;
-      const rows = (h.rows[id] || []).filter(r => !r._sample && hit(t.fields.filter(f => !['photo', 'media', 'file'].includes(f.type)).map(f => r[f.id]).join(' ')));
-      if (rows.length) groups.push(`<section class="section"><div class="section__head"><h2>${h.esc(t.label)}</h2><small class="muted">${rows.length}</small></div><div class="list">${rows.slice(0, 30).map(r => h.itemHtml(t, r)).join('')}</div></section>`);
+      const fs = t.fields.filter(f => !['photo', 'media', 'file'].includes(f.type));
+      const rows = (h.rows[id] || []).filter(r => !r._sample && hit(fs.map(f => r[f.id]).join(' ')));
+      if (rows.length) groups.push(`<section class="section"><div class="section__head"><h2>${h.esc(t.label)}</h2><small class="muted">${rows.length}</small></div><div class="list">${rows.slice(0, 30).map(r => `<div class="gs-hit">${where(id, r, fs.filter(f => anyHit(r[f.id])).map(f => `"${f.label}"`))}${h.itemHtml(t, r)}</div>`).join('')}</div></section>`);
     }
     const msgs = (h.rows.chat || []).filter(m => hit(`${m.text || ''} ${m.by || ''}`)).sort((a, c) => new Date(c.created_at) - new Date(a.created_at));
-    if (msgs.length) groups.push(`<section class="section"><div class="section__head"><h2>הודעות בקבוצה</h2><small class="muted">${msgs.length}</small></div><div class="list">${msgs.slice(0, 30).map(m => `<a class="item" href="#/x/chat"><span class="item__av">${h.icon('chat')}</span><span class="item__main"><b>${h.esc(m.by || '')}</b><small class="gs-msg">${h.esc(String(m.text || '').slice(0, 140))}</small></span><span class="item__end"><small>${h.esc(h.relDay(m.created_at))}</small></span></a>`).join('')}</div></section>`);
+    if (msgs.length) groups.push(`<section class="section"><div class="section__head"><h2>הודעות בקבוצה</h2><small class="muted">${msgs.length}</small></div><div class="list">${msgs.slice(0, 30).map(m => `<div class="gs-hit">${where('chat', m, [])}<a class="item" href="#/x/chat"><span class="item__av">${h.icon('chat')}</span><span class="item__main"><b>${h.esc(m.by || '')}</b><small class="gs-msg">${h.esc(String(m.text || '').slice(0, 140))}</small></span><span class="item__end"><small>${h.esc(h.relDay(m.created_at))}</small></span></a></div>`).join('')}</div></section>`);
     return groups.length ? groups.join('') : `<div class="empty"><b>לא נמצא כלום</b>נסו מילה אחרת או קצרה יותר.</div>`;
   }
   L.view('search', (params, h) => `${h.top('חיפוש', 'בכל האפליקציה', '#/')}
