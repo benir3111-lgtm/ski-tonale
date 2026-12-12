@@ -223,8 +223,11 @@
       ...tripMedia(h).sort((a, c) => new Date(c.created_at) - new Date(a.created_at)).slice(0, 6).map(m => ({ at: m.created_at, href: `#/t/memories/${m.id}`, html: tile(h, m) })),
       ...(h.rows.expenses || []).filter(e => e.receipt && !e._sample).map(e => ({ at: e.updated_at || e.created_at, href: `#/t/expenses/${e.id}`, html: `<img src="${h.esc(e.receipt)}" alt="" loading="lazy"><span class="tile__tag">קבלה · ${h.esc(e.what || '')}</span>` }))
     ].sort((a, c) => new Date(c.at) - new Date(a.at));
-    // שוברים (קובץ ולא תמונה) ראשונים בשורה, לחיצה פותחת את הקובץ
-    mem.unshift(...(h.rows.docs || []).filter(d => d.file && /^שובר/.test(d.title || '')).map(d => ({ href: d.file, file: true, html: `<span class="tile__doc">${h.icon('file')}</span><span class="tile__tag">שובר · ${h.esc(d.kind || d.title)}</span>` })));
+    // כל המסמכים ראשונים בשורה, כתמונה של העמוד הראשון. לחיצה פותחת את הקובץ המלא
+    mem.unshift(...(h.rows.docs || []).filter(d => !d._sample || d._keep).map(d => {
+      const img = /\.(jpe?g|png|webp)$/i.test(d.file || '') ? d.file : (d.preview && d.previewOf === d.file ? d.preview : '');
+      return { href: d.file || `#/t/docs/${d.id}`, file: Boolean(d.file), html: `${img ? `<img class="tile__page" src="${h.esc(img)}" alt="" loading="lazy">` : `<span class="tile__doc">${h.icon(d.kind === 'לינה' ? 'home' : 'file')}</span>`}<span class="tile__tag">${h.esc(d.kind && d.kind !== 'אחר' ? d.kind : d.title || 'מסמך')}</span>` };
+    }));
     const tT = h.table('tasks');
     return `${h.top(h.settings.name || 'טונלה 2026').replace('<a class="avatar"', `<a class="wx" data-wx href="#/x/weather"${wxHtml() ? '' : ' hidden'}>${wxHtml()}</a><a class="avatar"`)}
       <section class="hero-trip card">
