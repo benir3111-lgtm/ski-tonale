@@ -223,7 +223,7 @@
       ...(h.rows.expenses || []).filter(e => e.receipt && !e._sample).map(e => ({ at: e.updated_at || e.created_at, href: `#/t/expenses/${e.id}`, html: `<img src="${h.esc(e.receipt)}" alt="" loading="lazy"><span class="tile__tag">קבלה · ${h.esc(e.what || '')}</span>` }))
     ].sort((a, c) => new Date(c.at) - new Date(a.at)).slice(0, 6);
     const tT = h.table('tasks');
-    return `${h.top(h.settings.name || 'טונלה 2026')}
+    return `${h.top(h.settings.name || 'טונלה 2026').replace('<a class="avatar"', `<a class="wx" data-wx href="#/x/weather"${wxHtml() ? '' : ' hidden'}>${wxHtml()}</a><a class="avatar"`)}
       <section class="hero-trip card">
         <p class="hero-trip__kicker">${me ? `היי ${h.esc(me)} · ` : ''}${h.esc(h.trip.place)} · <span class="ltr">${parseDay(h.trip.from).getDate()}–${parseDay(h.trip.to).getDate()}.${parseDay(h.trip.to).getMonth() + 1}</span></p>
         <div class="hero-trip__big"><b>${h.esc(st.big)}</b><span>${h.esc(st.label)}</span></div>
@@ -319,6 +319,77 @@
       <p class="muted" style="margin-top:18px">${ils ? 'החשבון בשקלים לפי שער היורו של היום. העברה שמסמנים כאן נרשמת בשקלים.' : 'יורו ושקלים מחושבים כל אחד בנפרד. בכפתור למעלה אפשר לחשב הכל בשקלים.'} הוצאה שמסומנת "אישית" לא נכנסת לחלוקה.</p>
       <a class="fab" href="#/t/expenses/new">${h.icon('plus')}הוצאה חדשה</a>`;
   });
+
+  // ---------- מזג אוויר בפאסו דל טונלה (Open-Meteo, חינמי) ----------
+  const WX_KEY = 'ski-weather', WX_EVERY = 10 * 60e3, WX_OLD = 3 * 3600e3;
+  const WX_URL = 'https://api.open-meteo.com/v1/forecast?latitude=46.2586&longitude=10.5833&elevation=1883&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum&timezone=Europe%2FRome&forecast_days=7';
+  const CLOUD = '<path d="M7 18.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11.6 3.5 3.5 0 0 0 7 18.5z" fill="#dfe7f1" stroke="#7d8ca3"/>';
+  const HIGH = '<path d="M7 15.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 8.6 3.5 3.5 0 0 0 7 15.5z" fill="#dfe7f1" stroke="#7d8ca3"/>';
+  const WX_ICON = {
+    sun: '<circle cx="12" cy="12" r="4.6" fill="#ffc21a" stroke="#e59a00"/><path stroke="#e59a00" d="M12 2v2.6M12 19.4V22M2 12h2.6M19.4 12H22M4.9 4.9l1.9 1.9M17.2 17.2l1.9 1.9M19.1 4.9l-1.9 1.9M6.8 17.2l-1.9 1.9"/>',
+    moon: '<path d="M20 14.2A8.3 8.3 0 1 1 9.8 4a6.6 6.6 0 0 0 10.2 10.2z" fill="#f4d77a" stroke="#b88a14"/>',
+    partDay: '<circle cx="16" cy="7.5" r="3.6" fill="#ffc21a" stroke="#e59a00"/><path stroke="#e59a00" d="M16 1.4v1.2M22.1 7.5h-1.2M20.4 3.1l-.9.9"/>' + CLOUD,
+    partNight: '<path d="M21 8.6A4.8 4.8 0 1 1 15.4 3 3.8 3.8 0 0 0 21 8.6z" fill="#f4d77a" stroke="#b88a14"/>' + CLOUD,
+    cloud: CLOUD,
+    fog: HIGH + '<path stroke="#7d8ca3" d="M5 19h14M8 22h8"/>',
+    rain: HIGH + '<path stroke="#2f7fd6" d="M8.5 18.2l-.9 2.6M12.5 18.2l-.9 2.6M16.5 18.2l-.9 2.6"/>',
+    snow: HIGH + '<path stroke="#3a9bdc" stroke-width="2.6" d="M8 18.6v.01M12 18.6v.01M16 18.6v.01M10 21.6v.01M14 21.6v.01"/>',
+    storm: HIGH + '<path d="M12.8 14l-2.6 4h3l-1.6 4" stroke="#e59a00"/>'
+  };
+  const wxSvg = k => `<svg class="wx__i" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${WX_ICON[k]}</svg>`;
+  function wxKind(code, day) {
+    if (code === 0) return day ? ['sun', 'שמש'] : ['moon', 'שמיים בהירים'];
+    if (code <= 2) return [day ? 'partDay' : 'partNight', 'מעונן חלקית'];
+    if (code === 3) return ['cloud', 'מעונן'];
+    if (code === 45 || code === 48) return ['fog', 'ערפל'];
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return ['snow', 'שלג'];
+    if (code >= 95) return ['storm', 'סופת רעמים'];
+    return ['rain', 'גשם'];
+  }
+  const deg = n => `<span class="ltr">${Math.round(n) || 0}°</span>`;
+  const wxData = () => { try { const d = JSON.parse(localStorage.getItem(WX_KEY)); return d && d.current && Date.now() - d.at < WX_OLD ? d : null; } catch { return null; } };
+  function wxHtml() {
+    const d = wxData(); if (!d) return '';
+    const [k, label] = wxKind(d.current.weather_code, d.current.is_day);
+    return `${wxSvg(k)}<b aria-label="${label}, ${Math.round(d.current.temperature_2m)} מעלות">${deg(d.current.temperature_2m)}</b>`;
+  }
+  function wxBody(h) {
+    const d = wxData();
+    if (!d) return `<div class="empty"><b>אין כרגע נתוני מזג אוויר</b>ברגע שיהיה חיבור לאינטרנט, הם יופיעו כאן לבד.</div>`;
+    const c = d.current, [k, label] = wxKind(c.weather_code, c.is_day);
+    const at = new Date(d.at), hm = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+    const days = d.daily.time.map((t, i) => {
+      const [dk, dl] = wxKind(d.daily.weather_code[i], 1), dt = parseDay(t), sn = d.daily.snowfall_sum[i];
+      const trip = t >= h.trip.from && t <= h.trip.to;
+      return `<div class="wx-day${trip ? ' on' : ''}">${wxSvg(dk)}<span><b>יום ${'אבגדהוש'[dt.getDay()]}׳ <span class="ltr">${dt.getDate()}.${dt.getMonth() + 1}</span></b><small>${dl}${sn >= 0.5 ? ` · ${Math.round(sn)} ס״מ שלג` : ''}${trip ? ' · יום טיול' : ''}</small></span><strong>${deg(d.daily.temperature_2m_max[i])}<small>${deg(d.daily.temperature_2m_min[i])}</small></strong></div>`;
+    }).join('');
+    return `<section class="card wx-now">${wxSvg(k)}<div><b>${deg(c.temperature_2m)}</b><span>${label}</span><small>מרגיש כמו ${deg(c.apparent_temperature)} · רוח ${Math.round(c.wind_speed_10m)} קמ״ש</small></div></section>
+      <section class="section"><div class="section__head"><h2>הימים הקרובים</h2></div><div class="card wx-days">${days}</div></section>
+      <p class="muted" style="margin-top:14px">המספרים הם לגובה של העיירה, 1,883 מטר. למעלה במסלולים קר יותר. עודכן ב-${hm}. הנתונים: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>`;
+  }
+  L.view('weather', (params, h) => `${h.top('מזג אוויר', h.trip.place, '#/')}<div data-wx-page>${wxBody(h)}</div>`);
+  function wxPaint() {
+    const chip = document.querySelector('[data-wx]'), page = document.querySelector('[data-wx-page]');
+    if (chip) { chip.innerHTML = wxHtml(); chip.hidden = !chip.innerHTML; }
+    if (page) page.innerHTML = wxBody(h0);
+  }
+  let wxBusy = false;
+  async function wxUpdate() {
+    if (document.hidden || wxBusy) return;
+    const d = wxData();
+    if (d && Date.now() - d.at < WX_EVERY) return;
+    wxBusy = true;
+    try {
+      const r = await fetch(WX_URL);
+      if (r.ok) { const j = await r.json(); if (j.current && j.daily) localStorage.setItem(WX_KEY, JSON.stringify({ at: Date.now(), current: j.current, daily: j.daily })); }
+    } catch { /* אין קליטה: ננסה שוב בעוד דקה */ }
+    wxBusy = false;
+    wxPaint();
+  }
+  wxUpdate();
+  setInterval(wxUpdate, 60e3);
+  document.addEventListener('visibilitychange', wxUpdate);
+  window.addEventListener('online', wxUpdate);
 
   // ---------- חיפוש בכל האפליקציה ----------
   let gq = '';

@@ -567,4 +567,24 @@ html, body { overscroll-behavior-x: none; }
 .gs-hit + .gs-hit { margin-top: 6px; }
 .gs-where { display: flex; align-items: flex-start; gap: 6px; padding: 0 6px; color: var(--muted); font-size: 13px; line-height: 1.4; }
 .gs-where .i { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--accent); }
-.gs-where b { color: var(--ink); font-weight: 700; }
+.gs-where b { color: var(--text); font-weight: 700; }
+/* מזג אוויר */
+.wx { display: flex; align-items: center; gap: 6px; height: 44px; flex: none; padding: 0 12px 0 14px; border-radius: 999px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); text-decoration: none; }
+.wx[hidden] { display: none; }
+.wx b { font-size: 18px; font-weight: 800; }
+.wx__i { width: 26px; height: 26px; flex: none; }
+.wx-now { display: flex; align-items: center; gap: 18px; padding: 20px; margin-top: 8px; }
+.wx-now .wx__i { width: 84px; height: 84px; }
+.wx-now div { display: flex; flex-direction: column; }
+.wx-now b { font-size: 46px; font-weight: 900; line-height: 1.1; }
+.wx-now span { font-size: 18px; font-weight: 700; }
+.wx-now b span, .wx-now small span { font: inherit; }
+.wx-now small { color: var(--muted); font-size: 14px; margin-top: 2px; }
+.wx-days { padding: 6px 8px; }
+.wx-day { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; }
+.wx-day.on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.wx-day + .wx-day { margin-top: 4px; }
+.wx-day .wx__i { width: 32px; height: 32px; }
+.wx-day > span { flex: 1; display: flex; flex-direction: column; }
+.wx-day small { color: var(--muted); font-size: 13px; font-weight: 400; }
+.wx-day strong { display: flex; align-items: baseline; gap: 8px; font-size: 18px; }
