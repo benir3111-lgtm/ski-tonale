@@ -663,6 +663,8 @@
     setTimeout(() => {
       const nearBottom = window.innerHeight + window.scrollY > document.body.scrollHeight - 260;
       if (first || (isNew && nearBottom) || window.__chatJumped) { window.scrollTo(0, document.body.scrollHeight); window.__chatJumped = false; }
+      // בכניסה ראשונה: אחרי שהגופנים נטענים הגובה משתנה, אז יורדים שוב להודעה האחרונה
+      if (first) { const end = () => { if (location.hash.startsWith('#/x/chat')) window.scrollTo(0, document.documentElement.scrollHeight); }; if (document.fonts) document.fonts.ready.then(end); setTimeout(end, 500); }
       decorateNav();
     }, 0);
     const wa = waGroup(h);
