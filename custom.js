@@ -223,6 +223,8 @@
       ...tripMedia(h).sort((a, c) => new Date(c.created_at) - new Date(a.created_at)).slice(0, 6).map(m => ({ at: m.created_at, href: `#/t/memories/${m.id}`, html: tile(h, m) })),
       ...(h.rows.expenses || []).filter(e => e.receipt && !e._sample).map(e => ({ at: e.updated_at || e.created_at, href: `#/t/expenses/${e.id}`, html: `<img src="${h.esc(e.receipt)}" alt="" loading="lazy"><span class="tile__tag">קבלה · ${h.esc(e.what || '')}</span>` }))
     ].sort((a, c) => new Date(c.at) - new Date(a.at));
+    // שוברים (קובץ ולא תמונה) ראשונים בשורה, לחיצה פותחת את הקובץ
+    mem.unshift(...(h.rows.docs || []).filter(d => d.file && /^שובר/.test(d.title || '')).map(d => ({ href: d.file, file: true, html: `<span class="tile__doc">${h.icon('file')}</span><span class="tile__tag">שובר · ${h.esc(d.kind || d.title)}</span>` })));
     const tT = h.table('tasks');
     return `${h.top(h.settings.name || 'טונלה 2026').replace('<a class="avatar"', `<a class="wx" data-wx href="#/x/weather"${wxHtml() ? '' : ' hidden'}>${wxHtml()}</a><a class="avatar"`)}
       <section class="hero-trip card">
@@ -248,7 +250,7 @@
       <section class="section"><div class="section__head"><h2>מה עוד פתוח</h2><a href="#/t/tasks">הכל</a></div>
         <div class="list">${next.concat(noDate).length ? next.concat(noDate).map(r => h.itemHtml(tT, r)).join('') : `<div class="empty"><b>הכל סגור</b>אין משימות פתוחות. נשאר רק לגלוש.</div>`}</div></section>
       <section class="section"><div class="section__head"><h2>תיעוד אחרון</h2></div>
-        ${mem.length ? `<div class="album album--strip">${mem.map(m => `<a class="tile" href="${h.esc(m.href)}">${m.html}</a>`).join('')}</div>`
+        ${mem.length ? `<div class="album album--strip">${mem.map(m => `<a class="tile" href="${h.esc(m.href)}"${m.file ? ' target="_blank" rel="noopener"' : ''}>${m.html}</a>`).join('')}</div>`
           : `<div class="empty"><b>עוד אין תמונות</b>כל תמונה וסרטון מהטיול יופיעו כאן, אצל שלושתכם.<div class="btn-row" style="justify-content:center"><a class="btn btn--primary" href="#/t/memories/new">${h.icon('camera')}העלאת תמונה ראשונה</a></div></div>`}
       </section>
       <a class="fab" href="#/t/expenses/new">${h.icon('plus')}הוצאה חדשה</a>`;
