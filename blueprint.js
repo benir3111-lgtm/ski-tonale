@@ -59,6 +59,7 @@ window.BLUEPRINT = {
           { v: 'לעשות', color: 'red' }, { v: 'בטיפול', color: 'yellow' }, { v: 'סגור', color: 'green', done: true }
         ] },
         { id: 'due', label: 'עד מתי', type: 'datetime' },
+        { id: 'alarm', label: 'תזכורת ברטט', type: 'select', options: ['בשעה עצמה', '10 דקות לפני', 'חצי שעה לפני', 'שעה לפני', '3 שעות לפני', 'בלי תזכורת'], default: 'בשעה עצמה' },
         { id: 'notes', label: 'פרטים', type: 'longtext' }
       ]
     },

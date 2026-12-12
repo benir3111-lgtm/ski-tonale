@@ -1,6 +1,6 @@
 // שומר את קבצי המערכת בטלפון, כדי שהיא תיפתח מהר גם עם קליטה חלשה.
 // הנתונים עצמם תמיד מגיעים מהענן.
-const CACHE = 'ski-tonale-v36';
+const CACHE = 'ski-tonale-v37';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'blueprint.js', 'config.js', 'custom.js', 'push.js', 'icon.svg', 'icon-512.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => {
@@ -32,6 +32,8 @@ self.addEventListener('push', e => {
     badge: 'apple-touch-icon.png',
     tag: d.tag || undefined,
     renotify: Boolean(d.tag),
+    // תזכורת של משימה: רטט ארוך, וההתראה נשארת עד שסוגרים אותה
+    ...(String(d.tag || '').startsWith('alarm') ? { vibrate: [800, 300, 800, 300, 800, 300, 800, 300, 800], requireInteraction: true } : {}),
     dir: 'rtl',
     lang: 'he',
     data: { url: d.url || './' }

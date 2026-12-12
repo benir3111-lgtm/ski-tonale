@@ -455,6 +455,44 @@
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
   });
 
+  // ---------- תזכורת ברטט בשעה של כל משימה ----------
+  // כשהאפליקציה פתוחה: מסך תזכורת ורטט. כשהיא סגורה: הענן שולח התראה (supabase/alarms.sql)
+  const LEAD = { '10 דקות לפני': 10, 'חצי שעה לפני': 30, 'שעה לפני': 60, '3 שעות לפני': 180 };
+  const ALARM_KEY = 'ski-alarms-off';
+  const alarmAt = r => { const d = new Date(r.due || NaN).getTime(); return isNaN(d) || r.alarm === 'בלי תזכורת' ? NaN : d - (LEAD[r.alarm] || 0) * 60e3; };
+  const alarmsOff = () => { try { return JSON.parse(localStorage.getItem(ALARM_KEY)) || {}; } catch { return {}; } };
+  let alarmBox = null, buzz = null;
+  function alarmStop(key) {
+    const off = alarmsOff(), now = Date.now();
+    for (const k of Object.keys(off)) if (now - off[k] > 864e5) delete off[k];
+    off[key] = now;
+    try { localStorage.setItem(ALARM_KEY, JSON.stringify(off)); } catch { /* ריק */ }
+    clearInterval(buzz); if (navigator.vibrate) navigator.vibrate(0);
+    if (alarmBox) alarmBox.remove(); alarmBox = null;
+  }
+  function alarmCheck() {
+    if (document.hidden || alarmBox || !h0.me()) return;
+    const now = Date.now(), off = alarmsOff(), sf = h0.statusField(h0.table('tasks'));
+    const r = (h0.rows.tasks || []).find(x => { const at = alarmAt(x); return at <= now && now - at < 5 * 60e3 && !h0.isDone(sf, x.status) && !off[x.id + at]; });
+    if (!r) return;
+    const key = r.id + alarmAt(r), due = new Date(r.due);
+    alarmBox = document.createElement('div');
+    alarmBox.className = 'alarm'; alarmBox.setAttribute('role', 'alertdialog'); alarmBox.setAttribute('aria-label', 'תזכורת');
+    alarmBox.innerHTML = `<div class="alarm__card"><span class="alarm__i">${h0.icon('clock')}</span><b class="alarm__t ltr">${String(due.getHours()).padStart(2, '0')}:${String(due.getMinutes()).padStart(2, '0')}</b><h2>${h0.esc(r.title || '')}</h2>${r.owner ? `<p>אחראי: ${h0.esc(r.owner)}</p>` : ''}<button class="btn btn--primary" data-alarm-stop>עצירה</button><button class="btn btn--ghost" data-alarm-open>פתיחת המשימה</button></div>`;
+    alarmBox.addEventListener('click', e => {
+      const open = e.target.closest('[data-alarm-open]');
+      if (!open && !e.target.closest('[data-alarm-stop]')) return;
+      alarmStop(key); if (open) location.hash = `#/t/tasks/${r.id}`;
+    });
+    document.body.append(alarmBox);
+    alarmBox.querySelector('[data-alarm-stop]').focus();
+    const go = () => { if (navigator.vibrate) navigator.vibrate([800, 300, 800, 300, 800]); };
+    go(); buzz = setInterval(go, 3500);
+    setTimeout(() => { clearInterval(buzz); if (navigator.vibrate) navigator.vibrate(0); }, 2 * 60e3);
+  }
+  setInterval(alarmCheck, 5000);
+  document.addEventListener('visibilitychange', alarmCheck);
+
   // ---------- חיפוש בכל האפליקציה ----------
   let gq = '';
   const norm = v => String(v ?? '').toLowerCase().replace(/[\u0591-\u05C7"'׳״`]/g, '').replace(/\s+/g, ' ').trim();
