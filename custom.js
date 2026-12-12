@@ -247,7 +247,7 @@
       </div>
       <section class="section"><div class="section__head"><h2>מה עוד פתוח</h2><a href="#/t/tasks">הכל</a></div>
         <div class="list">${next.concat(noDate).length ? next.concat(noDate).map(r => h.itemHtml(tT, r)).join('') : `<div class="empty"><b>הכל סגור</b>אין משימות פתוחות. נשאר רק לגלוש.</div>`}</div></section>
-      <section class="section"><div class="section__head"><h2>תיעוד אחרון</h2><a href="#/x/album">לאלבום</a></div>
+      <section class="section"><div class="section__head"><h2>תיעוד אחרון</h2></div>
         ${mem.length ? `<div class="album album--strip">${mem.map(m => `<a class="tile" href="${h.esc(m.href)}">${m.html}</a>`).join('')}</div>`
           : `<div class="empty"><b>עוד אין תמונות</b>כל תמונה וסרטון מהטיול יופיעו כאן, אצל שלושתכם.<div class="btn-row" style="justify-content:center"><a class="btn btn--primary" href="#/t/memories/new">${h.icon('camera')}העלאת תמונה ראשונה</a></div></div>`}
       </section>
