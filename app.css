@@ -589,5 +589,5 @@ html, body { overscroll-behavior-x: none; }
 .wx-day small { color: var(--muted); font-size: 13px; font-weight: 400; }
 .wx-day strong { display: flex; align-items: baseline; gap: 8px; font-size: 18px; }
 .kpi b i { font-style: normal; white-space: nowrap; }
-.kpi b.kpi__two { font-size: 19px; line-height: 1.35; }
+.app .kpis .kpi b.kpi__two { font-size: 18px !important; line-height: 1.35; }
 .kpi__two i { display: block; }
