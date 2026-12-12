@@ -617,6 +617,25 @@
   const timeOf = d => { const x = new Date(d); return isNaN(x) ? '' : x.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }); };
   const dayTitle = d => { const k = isoDay(d); const t = isoDay(new Date()); const y = isoDay(new Date(Date.now() - DAY)); return k === t ? 'היום' : k === y ? 'אתמול' : shortDate(k); };
   const linkify = (h, t) => h.esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener" class="inline-link">$1</a>').replace(/\n/g, '<br>');
+  // ---------- וואטסאפ: שליחה ידנית של הודעה, ופתיחת הקבוצה (הקישור שמור בענן, לא בקוד) ----------
+  const WA_SVG = '<svg class="wa-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 20.8l1.3-4.6a8.8 8.8 0 1 1 3.4 3.3z"/><path d="M9 8.2c-.9 2.900 3.700 7.500 6.600 6.700l.5-1.900-2.100-1-1 .9c-1-.5-1.700-1.200-2.100-2.100l.9-1-1-2z"/></svg>';
+  const waText = m => { const t = [m.text || '', m.photo && !m.text ? 'תמונה חדשה באפליקציה של הטיול' : ''].filter(Boolean).join('\n'); return m.by && m.by !== h0.me() ? `*${m.by}:* ${t}` : t; };
+  const waLink = m => 'https://wa.me/?text=' + encodeURIComponent(waText(m));
+  const waGroup = h => { const u = String(h.settings.waGroup || ''); return /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+$/.test(u) ? u : ''; };
+  // תמונה: נפתח חלון השיתוף של הטלפון עם התמונה עצמה, ואם אין כזה, נשלח רק הטקסט
+  document.addEventListener('click', async e => {
+    const a = e.target.closest('[data-wa-photo]');
+    if (!a) return;
+    const m = (h0.rows.chat || []).find(x => x.id === a.dataset.waPhoto);
+    if (!m || !navigator.canShare) return;
+    e.preventDefault();
+    try {
+      const b = await (await fetch(m.photo)).blob();
+      const data = { files: [new File([b], 'tonale.jpg', { type: b.type || 'image/jpeg' })], ...(m.text ? { text: waText(m) } : {}) };
+      if (!navigator.canShare(data)) throw new Error('no share');
+      await navigator.share(data);
+    } catch (err) { if (err.name !== 'AbortError') location.href = waLink(m); }
+  });
   L.view('chat', (params, h) => {
     const me = h.me();
     const msgs = [...(h.rows.chat || [])].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
@@ -633,6 +652,7 @@
         ${m.text ? `<div class="msg__txt">${linkify(h, m.text)}</div>` : ''}
         ${(() => { const rx = Object.entries(m.reactions || {}).filter(([, w]) => w && w.length); return rx.length ? `<div class="msg__rx">${rx.map(([e, w]) => `<button class="rx ${w.includes(me) ? 'rx--me' : ''}" data-rx="${h.esc(m.id)}" data-e="${h.esc(e)}" title="${h.esc(w.join(', '))}">${e}${w.length > 1 ? ' ' + w.length : ''}</button>`).join('')}</div>` : ''; })()}
         ${reactFor === m.id ? `<div class="rx-bar">${QUICK.map(e => `<button data-rx="${h.esc(m.id)}" data-e="${e}">${e}</button>`).join('')}</div>` : ''}
+        <a class="msg__wa" href="${h.esc(waLink(m))}" target="_blank" rel="noopener"${m.photo ? ` data-wa-photo="${h.esc(m.id)}"` : ''}>${WA_SVG}שלח גם לוואטסאפ</a>
         <small class="msg__time ltr">${h.esc(timeOf(m.created_at))}${mine ? ` · <button class="link-btn" data-chat-del="${h.esc(m.id)}">מחיקה</button>` : ''}</small>
       </div>`;
     }).join('');
@@ -645,7 +665,8 @@
       if (first || (isNew && nearBottom) || window.__chatJumped) { window.scrollTo(0, document.body.scrollHeight); window.__chatJumped = false; }
       decorateNav();
     }, 0);
-    return `${h.top('הקבוצה', h.people.join(' · '))}
+    const wa = waGroup(h);
+    return `${h.top('הקבוצה', h.people.join(' · ')).replace('<a class="avatar"', `${wa ? `<a class="wx wa-open" href="${h.esc(wa)}" target="_blank" rel="noopener" aria-label="פתיחת קבוצת הוואטסאפ">${WA_SVG}לקבוצה</a>` : ''}<a class="avatar"`)}
       <div class="chat">${body || `<div class="empty" style="margin-top:14px"><b>עוד אין הודעות</b>מה שכותבים כאן מגיע לשלושתכם, עם התראה בטלפון.</div>`}</div>
       <form class="chat-bar" data-chat>
         <label class="icon-btn chat-bar__pic" aria-label="צילום ושליחה">${h.icon('camera')}<input type="file" accept="image/*" capture="environment" data-chat-pic hidden></label>
