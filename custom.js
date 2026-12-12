@@ -232,7 +232,7 @@
       <a class="search search--link" href="#/x/search">${h.icon('search')}<span>חיפוש בכל האפליקציה</span></a>
       <div class="kpis">
         <a class="kpi" href="#/x/balance"><b class="ltr ${mine.tone === 'owe' ? 'neg' : mine.tone === 'get' ? 'pos' : ''}">${h.esc(mine.short || '—')}</b><span>המצב שלי בחשבון</span></a>
-        <a class="kpi" href="#/t/expenses"><b class="ltr">${h.esc(totals)}</b><span>הוצאות משותפות</span></a>
+        <a class="kpi" href="#/t/expenses"><b class="ltr${totals.includes(' + ') ? ' kpi__two' : ''}">${totals.split(' + ').map(x => `<i>${h.esc(x)}</i>`).join('')}</b><span>הוצאות משותפות</span></a>
         <a class="kpi" href="#/t/tasks"><b>${open.length}</b><span>משימות פתוחות</span></a>
         <a class="kpi" href="#/t/gear"><b>${packed}/${gear.length}</b><span>${needBuy ? `ארוזים · ${needBuy} עוד צריך` : 'ארוזים'}</span></a>
       </div>
