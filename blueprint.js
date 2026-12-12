@@ -23,7 +23,7 @@ window.BLUEPRINT = {
       fields: [
         { id: 'what', label: 'על מה', type: 'text', required: true },
         { id: 'amount', label: 'סכום', type: 'money', required: true },
-        { id: 'currency', label: 'מטבע', type: 'select', options: ['€', '₪'], required: true, default: '€' },
+        { id: 'currency', label: 'מטבע', type: 'select', options: ['€', '₪', '$'], required: true, default: '€' },
         { id: 'payer', label: 'מי שילם', type: 'select', options: WHO, required: true, defaultMe: true },
         { id: 'split', label: 'מתחלק בין', type: 'select', options: ['שלושתנו', 'אבי וברוך', 'אבי ובני', 'ברוך ובני', 'הוצאה אישית'], required: true, default: 'שלושתנו' },
         { id: 'category', label: 'סוג', type: 'status', options: [
@@ -107,7 +107,7 @@ window.BLUEPRINT = {
   },
 
   automations: [
-    { label: 'חישוב אוטומטי מי חייב למי, בנפרד ביורו ובשקלים, עם מינימום העברות', status: 'פעיל' },
+    { label: 'חישוב אוטומטי מי חייב למי, בנפרד ביורו, בשקלים ובדולרים, עם מינימום העברות', status: 'פעיל' },
     { label: 'ספירה לאחור לטיול, ובזמן הטיול: "יום 2 מתוך 5"', status: 'פעיל' },
     { label: 'כל מה שאחד מוסיף מופיע אצל השניים האחרים תוך כמה שניות', status: 'פעיל' }
   ],

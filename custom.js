@@ -3,7 +3,7 @@
   const L = window.LazyApp;
   if (!L) return;
   const h0 = L.helpers;
-  const CURS = ['€', '₪'];
+  const CURS = ['€', '₪', '$'];
   const DAY = 864e5;
 
   const isoDay = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
@@ -35,7 +35,7 @@
       line = line.replace(/(^|\s)(ו|\+|&|\/)(?=\s|$)/g, ' ').trim();
       if (!who.length && /(^|\s)אישי(\s|$)/.test(line)) { if (payer) who.push(payer); line = line.replace(/(^|\s)אישי(\s|$)/, ' ').trim(); }
       line = line.replace(/(^|\s)(לכולם|כולם|שלושתנו)(\s|$)/, ' ').trim();
-      line = line.replace(/\s*(₪|€|ש["״]ח|שח|יורו|eur|euro)\.?\s*$/i, '').replace(/[\s\-–:,.]+$/, '').trim();
+      line = line.replace(/\s*(₪|€|ש["״]ח|שח|יורו|eur|euro|\$|דולר|usd)\.?\s*$/i, '').replace(/[\s\-–:,.]+$/, '').trim();
       const end = line.match(new RegExp(`${N}$`));
       if (!end || /\d:\d+$/.test(line)) { notes.push(raw); continue; }
       let price = num(end[1]);
@@ -256,28 +256,36 @@
 
   // ---------- חשבון ----------
   // ---------- המרה מיורו לשקל ----------
-  const ILS_KEY = 'ski-bal-ils', RATE_KEY = 'ski-eur-rate';
+  const ILS_KEY = 'ski-bal-ils', RATE_KEY = 'ski-rates';
   const ilsOn = () => localStorage.getItem(ILS_KEY) === '1';
   const savedRate = () => { try { return JSON.parse(localStorage.getItem(RATE_KEY)) || null; } catch { return null; } };
   async function fetchRate() {
     const old = savedRate();
     if (old && Date.now() - old.at < 3 * 3600e3) return old;
     try {
-      const r = await fetch('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=ILS');
+      const r = await fetch('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=ILS,USD');
       const j = await r.json();
-      const v = { rate: +j.rates.ILS, date: j.date, at: Date.now() };
-      if (!(v.rate > 0)) throw 0;
+      const v = { rate: +j.rates.ILS, usd: j.rates.ILS / j.rates.USD, date: j.date, at: Date.now() };
+      if (!(v.rate > 0 && v.usd > 0)) throw 0;
       localStorage.setItem(RATE_KEY, JSON.stringify(v));
       return v;
-    } catch { if (old) return old; throw new Error('אין חיבור לשער היורו כרגע. נסו שוב עוד רגע'); }
+    } catch { if (old) return old; throw new Error('אין חיבור לשערי המטבע כרגע. נסו שוב עוד רגע'); }
   }
-  function combined(h, b, rate) {
+  function combined(h, b, rt) {
     const P = h.people;
     const r2 = n => Math.round(n * 100) / 100;
-    const net = Object.fromEntries(P.map(p => [p, b['€'].net[p] * rate + b['₪'].net[p]]));
-    const pick = k => Object.fromEntries(P.map(p => [p, r2(b['€'][k][p] * rate + b['₪'][k][p])]));
-    return { total: r2(b['€'].total * rate + b['₪'].total), net, paid: pick('paid'), owes: pick('owes'), personal: pick('personal'), settle: settle(net) };
+    const net = Object.fromEntries(P.map(p => [p, b['€'].net[p] * rt.rate + b['$'].net[p] * rt.usd + b['₪'].net[p]]));
+    const pick = k => Object.fromEntries(P.map(p => [p, r2(b['€'][k][p] * rt.rate + b['$'][k][p] * rt.usd + b['₪'][k][p])]));
+    return { total: r2(b['€'].total * rt.rate + b['$'].total * rt.usd + b['₪'].total), net, paid: pick('paid'), owes: pick('owes'), personal: pick('personal'), settle: settle(net) };
   }
+  // כשהחשבון בשקלים פתוח, השער מתרענן ברקע
+  const rateRefresh = async () => {
+    if (!ilsOn() || !location.hash.startsWith('#/x/balance')) return;
+    const at = (savedRate() || {}).at;
+    try { const r = await fetchRate(); if (r.at !== at) h0.render(); } catch { /* אין קליטה */ }
+  };
+  window.addEventListener('hashchange', rateRefresh);
+  setTimeout(rateRefresh, 1500);
   function ilsDay(d) { if (!d) return ''; const [y, m, dd] = d.split('-'); return `${+dd}.${+m}.${y}`; }
 
   L.view('balance', (params, h) => {
@@ -288,17 +296,18 @@
     const blocks = CURS.filter(c => b[c].total || b[c].settle.length || Object.values(b[c].personal).some(Boolean)).map(c => {
       const x = b[c];
       return `<section class="card set">
-        <h3>${c === '€' ? 'ביורו' : 'בשקלים'}</h3>
+        <h3>${c === '€' ? 'ביורו' : c === '$' ? 'בדולרים' : 'בשקלים'}</h3>
         <div class="bal-sum"><div><small>סך הכל משותף</small><b class="ltr">${h.esc(h.money(x.total, c))}</b></div></div>
         <div class="bal-people">${h.people.map(p => { const n = x.net[p]; return `<div class="bal-row"><b>${h.esc(p)}</b><small>שילם ${h.esc(h.money(Math.round(x.paid[p] * 100) / 100, c))} · החלק שלו ${h.esc(h.money(Math.round(x.owes[p] * 100) / 100, c))}${x.personal[p] ? ` · אישי ${h.esc(h.money(x.personal[p], c))}` : ''}</small><span class="ltr ${n >= 0.5 ? 'pos' : n <= -0.5 ? 'neg' : ''}">${Math.abs(n) < 0.5 ? 'מאוזן' : (n > 0 ? '+' : '-') + h.money(Math.abs(Math.round(n * 100) / 100), c)}</span></div>`; }).join('')}</div>
         ${x.settle.length ? `<h3 style="margin-top:6px">מי מעביר למי</h3>${x.settle.map(s => `<div class="settle"><span><b>${h.esc(s.from)}</b> מעביר ל<b>${h.esc(s.to)}</b></span><b class="ltr">${h.esc(h.money(s.amount, c))}</b><button class="btn btn--ghost btn--sm" data-paid='${h.esc(JSON.stringify({ ...s, currency: c }))}'>${h.icon('check')}הועבר</button></div>`).join('')}` : `<p class="muted">${x.total ? 'הכל סגור במטבע הזה. אף אחד לא חייב לאף אחד.' : ''}</p>`}
       </section>`;
     }).join('');
     const rt = savedRate();
-    const ils = ilsOn() && rt && b['€'].total;
+    const foreign = ['€', '$'].filter(c => b[c].total || Object.values(b[c].net).some(v => Math.abs(v) >= 0.5) || Object.values(b[c].personal).some(Boolean));
+    const ils = ilsOn() && rt && foreign.length;
     let shown = blocks, mineTxt = mine.text, mineTone = mine.tone;
     if (ils) {
-      const x = combined(h, b, rt.rate), c = '₪';
+      const x = combined(h, b, rt), c = '₪';
       const me = h.me(), n = me ? x.net[me] : 0;
       mineTxt = !me ? mine.text : Math.abs(n) < 0.5 ? 'אתה מאוזן. אף אחד לא חייב לך ואתה לא חייב לאף אחד' : n > 0 ? `מגיע לך ${h.money(Math.round(n), c)}` : `אתה חייב ${h.money(Math.round(-n), c)}`;
       mineTone = !me || Math.abs(n) < 0.5 ? 'ok' : n > 0 ? 'get' : 'owe';
@@ -309,16 +318,16 @@
         ${x.settle.length ? `<h3 style="margin-top:6px">מי מעביר למי</h3>${x.settle.map(s => { const a = Math.round(s.amount); return `<div class="settle"><span><b>${h.esc(s.from)}</b> מעביר ל<b>${h.esc(s.to)}</b></span><b class="ltr">${h.esc(h.money(a, c))}</b><button class="btn btn--ghost btn--sm" data-paid='${h.esc(JSON.stringify({ from: s.from, to: s.to, amount: a, currency: c }))}'>${h.icon('check')}הועבר</button></div>`; }).join('')}` : `<p class="muted">הכל סגור. אף אחד לא חייב לאף אחד.</p>`}
       </section>`;
     }
-    const conv = b['€'].total ? `<div class="ils-bar">
-        <button class="btn ${ils ? 'btn--ghost' : 'btn--primary'}" data-ils="${ils ? '0' : '1'}">${ils ? 'חזרה ליורו ושקלים בנפרד' : 'לחשב הכל בשקלים'}</button>
-        ${ils ? `<small>לפי שער של ${h.esc(rt.rate.toFixed(3))} ₪ ליורו, נכון ל-${h.esc(ilsDay(rt.date))}</small>` : '<small>ממיר את כל היורו לשקלים לפי השער של היום</small>'}
+    const conv = foreign.length ? `<div class="ils-bar">
+        <button class="btn ${ils ? 'btn--ghost' : 'btn--primary'}" data-ils="${ils ? '0' : '1'}">${ils ? 'חזרה לכל מטבע בנפרד' : 'לחשב הכל בשקלים'}</button>
+        ${ils ? `<small>לפי שער של ${foreign.map(c => c === '€' ? `${rt.rate.toFixed(3)} ₪ ליורו` : `${rt.usd.toFixed(3)} ₪ לדולר`).join(' ו-')}, נכון ל-${h.esc(ilsDay(rt.date))}</small>` : '<small>ממיר יורו ודולרים לשקלים לפי השער האחרון</small>'}
       </div>` : '';
     return `${h.top('חשבון', 'הכל מתחלק שווה בשווה')}
       <section class="card mine mine--${mineTone}"><small>המצב שלך</small><b>${h.esc(mineTxt)}</b></section>
       ${conv}
       ${any ? shown : `<div class="empty" style="margin-top:14px"><b>עוד אין הוצאות</b>כל הוצאה שמישהו מוסיף נכנסת לחשבון, ופה רואים מי חייב למי.<div class="btn-row" style="justify-content:center"><a class="btn btn--primary" href="#/t/expenses/new">${h.icon('plus')}הוצאה ראשונה</a></div></div>`}
       ${tr.length ? `<section class="section"><div class="section__head"><h2>העברות שבוצעו</h2></div><div class="list">${tr.map(t => `<div class="item"><span class="item__av">${h.icon('check')}</span><span class="item__main"><b>${h.esc(t.from)} העביר ל${h.esc(t.to)}</b><small>${h.esc(h.relDay(t.created_at))}</small></span><span class="item__end"><span class="money ltr">${h.esc(h.money(t.amount, t.currency))}</span><button class="link-btn" data-unpay="${h.esc(t.id)}">ביטול</button></span></div>`).join('')}</div></section>` : ''}
-      <p class="muted" style="margin-top:18px">${ils ? 'החשבון בשקלים לפי שער היורו של היום. העברה שמסמנים כאן נרשמת בשקלים.' : 'יורו ושקלים מחושבים כל אחד בנפרד. בכפתור למעלה אפשר לחשב הכל בשקלים.'} הוצאה שמסומנת "אישית" לא נכנסת לחלוקה.</p>
+      <p class="muted" style="margin-top:18px">${ils ? 'החשבון בשקלים לפי שער המטבע האחרון. העברה שמסמנים כאן נרשמת בשקלים.' : 'יורו, שקלים ודולרים מחושבים כל אחד בנפרד. בכפתור למעלה אפשר לחשב הכל בשקלים.'} הוצאה שמסומנת "אישית" לא נכנסת לחלוקה.</p>
       <a class="fab" href="#/t/expenses/new">${h.icon('plus')}הוצאה חדשה</a>`;
   });
 
@@ -795,7 +804,7 @@
     if (ilsBtn) {
       if (ilsBtn.dataset.ils === '0') { localStorage.setItem(ILS_KEY, '0'); h0.render(); return; }
       ilsBtn.disabled = true; ilsBtn.textContent = 'בודק את השער…';
-      try { const r = await fetchRate(); localStorage.setItem(ILS_KEY, '1'); h0.render(); h0.toast(`יורו אחד = ${r.rate.toFixed(2)} ₪`); }
+      try { const r = await fetchRate(); localStorage.setItem(ILS_KEY, '1'); h0.render(); h0.toast(`יורו = ${r.rate.toFixed(2)} ₪ · דולר = ${r.usd.toFixed(2)} ₪`); }
       catch (err) { h0.toast(err.message); h0.render(); }
       return;
     }
@@ -935,15 +944,4 @@
   }
   app.addEventListener('touchend', end, { passive: true });
   app.addEventListener('touchcancel', () => { if (st && page()) setX(page(), 0, 200); st = null; }, { passive: true });
-})();
-
-// שער יורו מתעדכן ברקע כשהחשבון בשקלים פתוח
-(function () {
-  const upd = async () => {
-    if (localStorage.getItem('ski-bal-ils') !== '1' || !location.hash.startsWith('#/x/balance')) return;
-    let old; try { old = JSON.parse(localStorage.getItem('ski-eur-rate')); } catch {}
-    if (old && Date.now() - old.at < 3 * 3600e3) return;
-    try { const j = await (await fetch('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=ILS')).json(); if (j.rates && j.rates.ILS > 0) { localStorage.setItem('ski-eur-rate', JSON.stringify({ rate: +j.rates.ILS, date: j.date, at: Date.now() })); window.LazyApp && LazyApp.helpers && LazyApp.helpers.render && LazyApp.helpers.render(); } } catch {}
-  };
-  window.addEventListener('hashchange', upd); upd();
 })();
