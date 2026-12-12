@@ -218,11 +218,11 @@
     const totals = CURS.filter(c => b[c].total).map(c => h.money(b[c].total, c)).join(' + ') || h.money(0, '€');
     const next = open.filter(t => t.due).sort((a, c) => new Date(a.due) - new Date(c.due)).slice(0, 3);
     const noDate = open.filter(t => !t.due).slice(0, Math.max(0, 4 - next.length));
-    // תמונות מהאלבום + קבלות שצורפו להוצאות, מהחדש לישן
+    // 6 התמונות האחרונות מהטיול + כל הקבלות שצורפו להוצאות, מהחדש לישן
     const mem = [
-      ...tripMedia(h).map(m => ({ at: m.created_at, href: `#/t/memories/${m.id}`, html: tile(h, m) })),
+      ...tripMedia(h).sort((a, c) => new Date(c.created_at) - new Date(a.created_at)).slice(0, 6).map(m => ({ at: m.created_at, href: `#/t/memories/${m.id}`, html: tile(h, m) })),
       ...(h.rows.expenses || []).filter(e => e.receipt && !e._sample).map(e => ({ at: e.updated_at || e.created_at, href: `#/t/expenses/${e.id}`, html: `<img src="${h.esc(e.receipt)}" alt="" loading="lazy"><span class="tile__tag">קבלה · ${h.esc(e.what || '')}</span>` }))
-    ].sort((a, c) => new Date(c.at) - new Date(a.at)).slice(0, 6);
+    ].sort((a, c) => new Date(c.at) - new Date(a.at));
     const tT = h.table('tasks');
     return `${h.top(h.settings.name || 'טונלה 2026').replace('<a class="avatar"', `<a class="wx" data-wx href="#/x/weather"${wxHtml() ? '' : ' hidden'}>${wxHtml()}</a><a class="avatar"`)}
       <section class="hero-trip card">
