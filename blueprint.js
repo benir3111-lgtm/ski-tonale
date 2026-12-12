@@ -82,6 +82,16 @@ window.BLUEPRINT = {
         { id: 'notes', label: 'פרטים חשובים', type: 'longtext' },
         { id: 'link', label: 'קישור', type: 'text' }
       ]
+    },
+    {
+      id: 'phones', label: 'טלפונים', item: 'טלפון', icon: 'phone', gender: 'm', after: '#/x/sos',
+      title: 'name', subtitle: 'kind',
+      fields: [
+        { id: 'name', label: 'של מי הטלפון', type: 'text', required: true },
+        { id: 'phone', label: 'מספר', type: 'phone', required: true, hint: 'מספר איטלקי כותבים עם 39+ בהתחלה. מספר בחו״ל תמיד עם + וקידומת המדינה.' },
+        { id: 'kind', label: 'סוג', type: 'select', options: ['ביטוח', 'לינה', 'רכב', 'סקי', 'משפחה', 'אחר'] },
+        { id: 'notes', label: 'פרטים (מספר פוליסה, שעות)', type: 'longtext' }
+      ]
     }
   ],
 

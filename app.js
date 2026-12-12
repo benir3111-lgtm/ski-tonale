@@ -77,7 +77,7 @@
   const linkify = s => esc(s).replace(/https?:\/\/[^\s<]+/g, u => `<a class="chip-btn inline-link" href="${u}" target="_blank" rel="noopener">${linkName(u)}</a>`);
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
   const digits = s => String(s || '').replace(/\D/g, '');
-  const intl = s => { let d = digits(s); if (d.startsWith('972')) return d; if (d.startsWith('0')) d = d.slice(1); return '972' + d; };
+  const intl = s => { let d = digits(s); if (/^\s*\+/.test(String(s || ''))) return d; if (d.startsWith('00')) return d.slice(2); if (d.startsWith('972')) return d; if (d.startsWith('0')) d = d.slice(1); return '972' + d; };
   const money = (n, cur) => (n === '' || n == null || isNaN(+n)) ? '' : new Intl.NumberFormat('he-IL', { style: 'currency', currency: cur === '€' || cur === 'EUR' ? 'EUR' : 'ILS', maximumFractionDigits: Number.isInteger(+n) ? 0 : 2 }).format(+n);
   const dayStart = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
   const dayDiff = iso => Math.round((dayStart(iso) - dayStart(new Date())) / 864e5);
@@ -833,7 +833,7 @@
       boot();
       startPolling();
     } catch (err) {
-      screen(`<h1>לא הצלחנו להתחבר</h1><p class="muted">${esc(err.message || 'בדקו את החיבור לאינטרנט ונסו שוב.')}</p><button class="btn btn--primary" onclick="location.reload()">לנסות שוב</button>`);
+      screen(`<h1>לא הצלחנו להתחבר</h1><p class="muted">${esc(err.message || 'בדקו את החיבור לאינטרנט ונסו שוב.')}</p><button class="btn btn--primary" onclick="location.reload()">לנסות שוב</button>${window.tripSos ? window.tripSos() : '<p style="margin-top:18px"><a class="btn btn--danger" href="tel:112">חירום באיטליה: 112</a></p>'}`);
     }
   }
 

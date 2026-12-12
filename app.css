@@ -596,3 +596,27 @@ html, body { overscroll-behavior-x: none; }
 .msg__wa { display: inline-flex; align-items: center; gap: 5px; justify-self: start; min-height: 32px; color: #0b6b3a; font-size: 13px; font-weight: 700; text-decoration: none; }
 .wa-open { color: #0b6b3a; font-size: 15px; font-weight: 800; }
 .wa-open .wa-i { width: 22px; height: 22px; }
+
+/* ---------- חירום ---------- */
+.chip-btn--sos { color: #fff; background: #C62A2F; border-color: transparent; }
+.sos-112 { display: flex; align-items: center; gap: 18px; margin-top: 8px; padding: 20px; border-radius: var(--radius-lg); color: #fff; background: #C62A2F; box-shadow: var(--shadow); text-align: start; }
+.sos-112 > .i { width: 44px; height: 44px; flex: none; }
+.sos-112 span { display: flex; flex-direction: column; min-width: 0; }
+.sos-112 b { font-size: 52px; font-weight: 900; line-height: 1; }
+.sos-112 strong { margin-top: 4px; font-size: 18px; }
+.sos-112 small { font-size: 15px; }
+.sos-loc { margin-top: 12px; padding: 16px; }
+.sos-loc p { margin: 8px 0 0; font-size: 15px; }
+.sos-loc__p { display: block; font-size: 24px; font-weight: 800; text-align: right; user-select: all; }
+.sos-ins { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 16px; border: 2px dashed var(--c-red); color: var(--text); }
+.sos-ins .i { color: var(--c-red); flex: none; }
+.sos-ins span { display: flex; flex-direction: column; }
+.sos-ins small { font-size: 15px; color: var(--muted); }
+.sos-row { display: flex; align-items: center; gap: 10px; padding: 14px; text-align: start; }
+.sos-row__main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; color: var(--text); }
+.sos-row__main b { font-size: 16px; }
+.sos-row__main span { font-size: 17px; font-weight: 700; }
+.sos-row__main small { font-size: 14px; color: var(--muted); }
+.sos-call { display: grid; place-items: center; width: 52px; height: 52px; flex: none; border-radius: 50%; color: #fff; background: #0B7A3B; }
+.sos-call--wa { color: #0B7A3B; background: var(--surface-2); }
+.sos-off { margin-top: 22px; }

@@ -205,6 +205,7 @@
   L.view('home', (params, h) => {
     const st = tripState(h.trip);
     const me = h.me();
+    sosKeep(h);
     const tasks = h.rows.tasks || [];
     const sfT = h.statusField(h.table('tasks'));
     const open = tasks.filter(t => !h.isDone(sfT, t.status));
@@ -237,6 +238,7 @@
         <a class="kpi" href="#/t/gear"><b>${packed}/${gear.length}</b><span>${needBuy ? `ארוזים · ${needBuy} עוד צריך` : 'ארוזים'}</span></a>
       </div>
       <div class="quick">
+        <a class="chip-btn chip-btn--sos" href="#/x/sos">${h.icon('phone')}חירום</a>
         <a class="chip-btn" href="#/t/expenses/new">${h.icon('plus')}הוצאה</a>
         <a class="chip-btn" href="#/t/memories/new">${h.icon('camera')}תמונה</a>
         <a class="chip-btn" href="#/t/gear/new">${h.icon('plus')}פריט לציוד</a>
@@ -391,6 +393,59 @@
   document.addEventListener('visibilitychange', wxUpdate);
   window.addEventListener('online', wxUpdate);
 
+  // ---------- חירום וטלפונים ----------
+  // המספרים הציבוריים אומתו ב-12.12.2026 באתרים הרשמיים. הטלפונים של הטיול עצמו שמורים בענן, בטבלת phones.
+  const SOS = [
+    { group: 'רפואה', name: 'Alp Trauma Clinic', phone: '+39 0463 893029', note: 'מרפאת פציעות סקי בטונלה עם צילום רנטגן. בעונה פתוחה כל יום 9:00–19:00', find: 'רופא מרפאה פציעה שבר רפואה' },
+    { group: 'ישראלים בחו״ל', name: 'משרד החוץ, חדר מצב', phone: '+972 2 5303155', wa: '972505073969', note: 'עונים 24 שעות ביממה', find: 'קונסוליה דרכון ישראל' },
+    { group: 'ישראלים בחו״ל', name: 'שגרירות ישראל ברומא, חירום', phone: '+39 340 0580062', note: 'קו החירום של השגרירות', find: 'קונסוליה דרכון' }
+  ];
+  const SOS_KEY = 'ski-phones';
+  const tel = p => String(p || '').replace(/[^\d+]/g, '').replace(/^00/, '+');
+  // עותק בטלפון, כדי שהמספרים יופיעו גם בלי אינטרנט
+  function sosKeep(h) { try { localStorage.setItem(SOS_KEY, JSON.stringify((h.rows.phones || []).filter(r => !r._sample).map(({ id, name, phone, kind, notes }) => ({ id, name, phone, kind, notes })))); } catch { /* אין מקום */ } }
+  const sosSaved = () => { try { return JSON.parse(localStorage.getItem(SOS_KEY)) || []; } catch { return []; } };
+  function sosRow(h, s, offline) {
+    const main = `<b>${h.esc(s.name)}</b><span class="ltr">${h.esc(s.phone)}</span>${s.note ? `<small>${h.esc(s.note)}</small>` : ''}`;
+    return `<div class="card sos-row">${s.id && !offline ? `<a class="sos-row__main" href="#/t/phones/${h.esc(s.id)}">${main}</a>` : `<div class="sos-row__main">${main}</div>`}
+      ${s.wa ? `<a class="sos-call sos-call--wa" href="https://wa.me/${s.wa}" target="_blank" rel="noopener" aria-label="וואטסאפ ל${h.esc(s.name)}">${h.icon('chat')}</a>` : ''}<a class="sos-call" href="tel:${h.esc(tel(s.phone))}" aria-label="חיוג ל${h.esc(s.name)}">${h.icon('phone')}</a></div>`;
+  }
+  const sos112 = h => `<a class="sos-112" href="tel:112">${h.icon('phone')}<span><b>112</b><strong>חיוג חירום באיטליה</strong><small>אמבולנס, משטרה, כיבוי, וגם חילוץ מהמסלולים</small></span></a>`;
+  const sosMine = (h, rows, offline) => rows.map(r => sosRow(h, { ...r, note: String(r.notes || '').split('\n')[0] }, offline)).join('');
+  let loc = null, locMsg = '';
+  function locBody(h) {
+    if (!loc) return `<button class="btn btn--ghost btn--sm" data-sos-loc>${h.icon('map')}איפה אני?</button>${locMsg ? `<p class="muted">${h.esc(locMsg)}</p>` : '<p class="muted">מציג את המיקום שלך במספרים, להקריא למוקד.</p>'}`;
+    const p = `${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}`;
+    const at = new Date(loc.at), hm = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+    const text = encodeURIComponent(`אני כאן: https://www.google.com/maps/search/?api=1&query=${loc.lat.toFixed(5)},${loc.lng.toFixed(5)}`);
+    return `<b class="ltr sos-loc__p">${p}</b><p class="muted">דיוק של ${Math.round(loc.acc)} מטר בערך, נכון ל-${hm}.</p>
+      <div class="btn-row"><button class="btn btn--ghost btn--sm" data-sos-loc>${h.icon('map')}לרענן</button><a class="btn btn--ghost btn--sm" href="https://wa.me/?text=${text}" target="_blank" rel="noopener">${h.icon('chat')}לשלוח לחברים</a></div>`;
+  }
+  L.view('sos', (params, h) => {
+    sosKeep(h);
+    const mine = h.rows.phones || [];
+    const groups = [...new Set(SOS.map(s => s.group))];
+    const noIns = !mine.some(r => r.kind === 'ביטוח');
+    return `${h.top('חירום', 'לוחצים על הטלפון ומחייגים', '#/')}
+      ${sos112(h)}
+      <section class="card sos-loc" data-sos-box>${locBody(h)}</section>
+      ${noIns ? `<a class="card sos-ins" href="#/t/phones/new?kind=${encodeURIComponent('ביטוח')}&name=${encodeURIComponent('מוקד הביטוח')}">${h.icon('plus')}<span><b>חסר: מוקד הביטוח</b><small>הטלפון כתוב בפוליסה. כדאי להוסיף לפני שעולים על המסלול.</small></span></a>` : ''}
+      ${groups.map(g => `<section class="section"><div class="section__head"><h2>${h.esc(g)}</h2></div><div class="list">${SOS.filter(s => s.group === g).map(s => sosRow(h, s)).join('')}</div></section>`).join('')}
+      <section class="section"><div class="section__head"><h2>הטלפונים של הטיול</h2><a href="#/t/phones/new">+ הוספה</a></div><div class="list">${mine.length ? sosMine(h, mine) : '<div class="empty"><b>עוד אין טלפונים</b>כאן יופיעו המלון, הרכב וכל מספר שתוסיפו.</div>'}</div></section>`;
+  });
+  // כשאין חיבור והמערכת לא עולה, המספרים עדיין מופיעים
+  window.tripSos = () => `<div class="sos-off">${sos112(h0)}<div class="list">${SOS.map(s => sosRow(h0, s, true)).join('')}${sosMine(h0, sosSaved(), true)}</div></div>`;
+  document.addEventListener('click', e => {
+    if (!e.target.closest('[data-sos-loc]')) return;
+    const paint = () => { const box = document.querySelector('[data-sos-box]'); if (box) box.innerHTML = locBody(h0); };
+    if (!navigator.geolocation) { locMsg = 'הטלפון הזה לא מאפשר לקרוא מיקום.'; paint(); return; }
+    loc = null; locMsg = 'מחפש מיקום...'; paint();
+    navigator.geolocation.getCurrentPosition(
+      p => { loc = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, at: Date.now() }; locMsg = ''; paint(); },
+      er => { locMsg = er.code === 1 ? 'המיקום חסום. אפשר לאשר אותו בהגדרות הטלפון.' : 'לא הצלחנו למצוא מיקום. נסו שוב במקום פתוח.'; paint(); },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  });
+
   // ---------- חיפוש בכל האפליקציה ----------
   let gq = '';
   const norm = v => String(v ?? '').toLowerCase().replace(/[\u0591-\u05C7"'׳״`]/g, '').replace(/\s+/g, ' ').trim();
@@ -406,11 +461,14 @@
       expenses: () => ['הוצאות'],
       gear: r => ['ציוד', r.category || 'בלי קטגוריה'],
       memories: () => ['תיעוד מהטיול'],
+      phones: () => ['בית', 'חירום'],
       chat: () => ['קבוצה']
     };
     const where = (id, r, fields) => `<div class="gs-where">${h.icon('map')}<span>נמצא ב: <b>${PATH[id](r).map(h.esc).join(' ‹ ')}</b>${fields.length ? ` · המילה מופיעה ב${h.esc(fields.join(', '))}` : ''}</span></div>`;
     const anyHit = text => { const t = norm(text); return words.some(w => t.includes(w)); };
-    for (const id of ['docs', 'tasks', 'expenses', 'gear', 'memories']) {
+    const sosHits = SOS.filter(s => hit(`חירום טלפון ${s.name} ${s.note} ${s.find || ''}`));
+    if (sosHits.length) groups.push(`<section class="section"><div class="section__head"><h2>חירום</h2><a href="#/x/sos">למסך החירום</a></div><div class="list">${sosHits.map(s => sosRow(h, s)).join('')}</div></section>`);
+    for (const id of ['docs', 'phones', 'tasks', 'expenses', 'gear', 'memories']) {
       const t = h.table(id); if (!t) continue;
       const fs = t.fields.filter(f => !['photo', 'media', 'file'].includes(f.type));
       const rows = (h.rows[id] || []).filter(r => !r._sample && hit(fs.map(f => r[f.id]).join(' ')));
