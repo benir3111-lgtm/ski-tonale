@@ -723,14 +723,20 @@
       return 15;
     };
     let pt = tilt(pos(0), br);
-    m.jumpTo({ center: pos(0), zoom: Z, pitch: pt, bearing: br });
+    // maplibre 4.7.1 מחשב מצלמה לפי הגובה של תחילת התנועה, לכן מעדכנים לו את הגובה בכל צעד
+    const go = c => {
+      const e = m.terrain ? m.terrain.getElevationForLngLatZoom(window.maplibregl.LngLat.convert(c), m.transform.tileZoom) : NaN;
+      if (Number.isFinite(e) && m._getTransformForUpdate) m._getTransformForUpdate().elevation = e;
+      m.jumpTo({ center: c, zoom: Z, pitch: pt, bearing: br });
+    };
+    go(pos(0));
     const step = now => {
       if (smap !== mine || !mine.raf) return;
       if (!t0) t0 = last = now;
       const f = Math.min(1, (now - t0) / ms), here = pos(f * total), want = bearing(pos(f * total - look / 3), pos(Math.min(total, f * total + look)));
       br += turn(br, want) * Math.min(1, (now - last) / 900);
       const p2 = tilt(here, br); pt += (p2 - pt) * Math.min(1, (now - last) / (p2 < pt ? 350 : 1200)); last = now;
-      m.jumpTo({ center: here, zoom: Z, pitch: pt, bearing: br });
+      go(here);
       m.getSource('dot').setData({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: here } });
       if (f < 1) mine.raf = requestAnimationFrame(step); else { smapStop(); setTimeout(() => { if (smap === mine && !mine.raf) { m.getSource('dot').setData({ type: 'FeatureCollection', features: [] }); smapView(s, 1800); } }, 900); }
     };
