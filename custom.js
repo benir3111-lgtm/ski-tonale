@@ -218,9 +218,8 @@
     const totals = CURS.filter(c => b[c].total).map(c => h.money(b[c].total, c)).join(' + ') || h.money(0, '€');
     const next = open.filter(t => t.due).sort((a, c) => new Date(a.due) - new Date(c.due)).slice(0, 3);
     const noDate = open.filter(t => !t.due).slice(0, Math.max(0, 4 - next.length));
-    // 6 התמונות האחרונות מהטיול + כל הקבלות שצורפו להוצאות, מהחדש לישן
+    // כל הקבלות שצורפו להוצאות, מהחדש לישן. תמונות הטיול נמצאות רק במסך תיעוד מהטיול
     const mem = [
-      ...tripMedia(h).sort((a, c) => new Date(c.created_at) - new Date(a.created_at)).slice(0, 6).map(m => ({ at: m.created_at, href: `#/t/memories/${m.id}`, html: tile(h, m) })),
       ...(h.rows.expenses || []).filter(e => e.receipt && !e._sample).map(e => ({ at: e.updated_at || e.created_at, href: `#/t/expenses/${e.id}`, html: `<img src="${h.esc(e.receipt)}" alt="" loading="lazy"><span class="tile__tag">קבלה · ${h.esc(e.what || '')}</span>` }))
     ].sort((a, c) => new Date(c.at) - new Date(a.at));
     // כל המסמכים ראשונים בשורה, כתמונה של העמוד הראשון. לחיצה פותחת את הקובץ המלא
@@ -256,7 +255,7 @@
         <div class="list">${next.concat(noDate).length ? next.concat(noDate).map(r => h.itemHtml(tT, r)).join('') : `<div class="empty"><b>הכל סגור</b>אין משימות פתוחות. נשאר רק לגלוש.</div>`}</div></section>
       <section class="section"><div class="section__head"><h2>תיעוד אחרון</h2></div>
         ${mem.length ? `<div class="album album--strip">${mem.map(m => `<a class="tile" href="${h.esc(m.href)}"${m.file ? ' target="_blank" rel="noopener"' : ''}>${m.html}</a>`).join('')}</div>`
-          : `<div class="empty"><b>עוד אין תמונות</b>כל תמונה וסרטון מהטיול יופיעו כאן, אצל שלושתכם.<div class="btn-row" style="justify-content:center"><a class="btn btn--primary" href="#/t/memories/new">${h.icon('camera')}העלאת תמונה ראשונה</a></div></div>`}
+          : `<div class="empty"><b>עוד אין קבלות ומסמכים</b>כל קבלה שתצרפו להוצאה וכל מסמך יופיעו כאן.</div>`}
       </section>
       <a class="fab" href="#/t/expenses/new">${h.icon('plus')}הוצאה חדשה</a>`;
   });
