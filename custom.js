@@ -244,6 +244,7 @@
       </div>
       <div class="quick">
         <a class="chip-btn chip-btn--sos" href="#/x/sos">${h.icon('phone')}חירום</a>
+        <a class="chip-btn" href="#/x/slopes">${h.icon('map')}מסלולים</a>
         <a class="chip-btn" href="#/t/expenses/new">${h.icon('plus')}הוצאה</a>
         <a class="chip-btn" href="#/t/memories/new">${h.icon('camera')}תמונה</a>
         <a class="chip-btn" href="#/t/gear/new">${h.icon('plus')}פריט לציוד</a>
@@ -537,6 +538,55 @@
   setInterval(alarmCheck, 5000);
   document.addEventListener('visibilitychange', alarmCheck);
 
+  // ---------- מסלולי הסקי ----------
+  // הנתונים מהאתר הרשמי, 13.12.2026. צבע: b כחול, r אדום, k שחור. אורך וירידה בגובה במטרים
+  const SLOPES_LIVE = 'https://www.pontedilegnotonale.com/it/ponte-di-legno-tonale-sci/piste/';
+  const LIFTS_LIVE = 'https://www.pontedilegnotonale.com/it/ponte-di-legno-tonale-sci/impianti/';
+  const SLOPE_C = { b: { n: 'קל', many: 'קלים', c: 'כחול' }, r: { n: 'בינוני', many: 'בינוניים', c: 'אדום' }, k: { n: 'קשה', many: 'קשים', c: 'שחור' } };
+  const SLOPES = [
+    { area: 'פאסו טונלה', note: 'כאן אתם ישנים. רוב המסלולים הקלים נמצאים פה.', list: [
+      ['Tre Larici', 'טרה לאריצ׳י', 'b', 320, 40], ['Scoiattolo', 'סקויאטולו', 'b', 335, 44], ['Presanella', 'פרסנלה', 'b', 668, 125], ['Presanella I', 'פרסנלה 1', 'b', 668, 125],
+      ['Vittoria', 'ויטוריה', 'b', 821, 159], ['Valena', 'ולנה', 'b', 950, 124], ['Valena I', 'ולנה 1', 'b', 950, 124], ['San Bartolomeo', 'סן ברתולומאו', 'b', 950, 143],
+      ['Valbiolo', 'ולביולו', 'b', 2700, 333], ['Tonalina', 'טונלינה', 'b', 2740, 276],
+      ['Cadì Sit', 'קאדי סיט', 'r', 810, 155], ['Vittoria I', 'ויטוריה 1', 'r', 821, 159], ['Tonale Occidentale', 'טונלה אוצ׳ידנטלה', 'r', 1500, 235], ['Variante Paradiso', 'וריאנטה פרדיזו', 'r', 1500, 255],
+      ['Alpe Alta', 'אלפה אלטה', 'r', 1800, 290], ['Serodine I', 'סרודינה 1', 'r', 1800, 332], ['Serodine II', 'סרודינה 2', 'r', 1800, 332], ['Serodine Gara', 'סרודינה גארה', 'r', 1800, 332],
+      ['Contrabbandieri', 'קונטרבנדיירי', 'r', 1800, 365], ['Cinque Dossi', 'צ׳ינקווה דוסי', 'r', 1900, 294], ['Giuliana', 'ג׳וליאנה', 'r', 2500, 301], ['Bleis', 'בלייס', 'r', 3000, 437], ['Alpino', 'אלפינו', 'r', 4500, 737],
+      ['Cadì Carosello', 'קאדי קרוזלו', 'k', 1300, 240], ['Cadì Carosello I', 'קאדי קרוזלו 1', 'k', 1300, 240], ['Paradiso', 'פרדיזו', 'k', 3000, 737, 'שיפוע של עד 45%. לגולשים מנוסים בלבד']
+    ] },
+    { area: 'קרחון פרסנה', note: 'עד גובה 3,000 מטר. מי שלא גולש במסלול שחור יורד חזרה לטונלה ברכבל.', list: [
+      ['Variante Presena Paradiso', 'וריאנטה פרסנה פרדיזו', 'b', 2000, 139], ['Presena Paradiso', 'פרסנה פרדיזו', 'r', 1700, 139], ['Ghiacciaio Presena', 'קרחון פרסנה', 'k', 1150, 276]
+    ] },
+    { area: 'פונטה די לניו', note: 'למטה בעמק, בין העצים.', list: [
+      ['Campo Scuola Cida', 'קמפו סקואולה צ׳ידה', 'b', 250, 24, 'שטח ללימוד'], ['Corno d\'Aola', 'קורנו ד׳אולה', 'b', 2700, 664],
+      ['Valbione II', 'ולביונה 2', 'r', 700, 162], ['Angelo', 'אנג׳לו', 'r', 1000, 200], ['Valbione I', 'ולביונה 1', 'r', 1100, 256], ['Casola I', 'קזולה 1', 'r', 1700, 368], ['Pegrà', 'פגרה', 'r', 2500, 331],
+      ['Variante Corno d\'Aola', 'וריאנטה קורנו ד׳אולה', 'k', 880, 227], ['Casola II', 'קזולה 2', 'k', 1100, 292]
+    ] },
+    { area: 'טמו', note: 'הקצה הרחוק של האזור.', list: [
+      ['Casola Skiweg', 'קזולה סקיווג', 'b', 960, 64],
+      ['Roccolo Sartori', 'רוקולו סרטורי', 'r', 410, 101], ['Roccolo Ventura II', 'רוקולו ונטורה 2', 'r', 880, 230], ['Roccolo Ventura I', 'רוקולו ונטורה 1', 'r', 1050, 173], ['Doss delle Pertiche', 'דוס דלה פרטיקה', 'r', 1150, 244], ['Santa Giulia', 'סנטה ג׳וליה', 'r', 1230, 274], ['La Croce', 'לה קרוצ׳ה', 'r', 1235, 382],
+      ['Temù', 'טמו', 'k', 1235, 382]
+    ] }
+  ];
+  const ALL_SLOPES = SLOPES.flatMap(a => a.list.map(s => ({ name: s[0], he: s[1], c: s[2], len: s[3], drop: s[4], note: s[5] || '', area: a.area })));
+  let slopeC = '';
+  const slopeRow = (h, s) => `<div class="slope"><span class="slope__dot slope__dot--${s.c}" role="img" aria-label="${SLOPE_C[s.c].c}"></span><span class="slope__main"><b dir="ltr">${h.esc(s.name)}</b><small>${h.esc(s.he)} · ${SLOPE_C[s.c].n}</small>${s.note ? `<small class="slope__note">${h.esc(s.note)}</small>` : ''}</span><span class="slope__end"><b>${s.len.toLocaleString('en-US')} מ׳</b><small>יורד ${s.drop} מ׳</small></span></div>`;
+  function slopesBody(h) {
+    const count = c => ALL_SLOPES.filter(s => s.c === c).length;
+    return `<div class="pills slope-f">${[['', `הכל ${ALL_SLOPES.length}`], ...Object.keys(SLOPE_C).map(c => [c, `${SLOPE_C[c].many} ${count(c)}`])].map(([c, t]) => `<button class="chip-btn ${slopeC === c ? 'on' : ''}" data-slope="${c}" aria-pressed="${slopeC === c}">${c ? `<span class="slope__dot slope__dot--${c}"></span>` : ''}${t}</button>`).join('')}</div>
+      ${SLOPES.map(a => { const l = ALL_SLOPES.filter(s => s.area === a.area && (!slopeC || s.c === slopeC)); return l.length ? `<section class="section"><div class="section__head"><h2>${h.esc(a.area)}</h2><small class="muted">${l.length}</small></div><p class="muted slope-n">${h.esc(a.note)}</p><div class="card slope-l">${l.map(s => slopeRow(h, s)).join('')}</div></section>` : ''; }).join('')}`;
+  }
+  L.view('slopes', (params, h) => `${h.top('מסלולי הסקי', `${ALL_SLOPES.length} מסלולים, סקי פס אחד`, '#/')}
+    <section class="card slope-live"><h3>מה פתוח עכשיו?</h3><p class="muted">זה משתנה כל יום. האתר הרשמי באיטלקית: Aperto פתוח, Chiuso סגור.</p>
+      <div class="btn-row"><a class="btn btn--primary" href="${SLOPES_LIVE}" target="_blank" rel="noopener">מסלולים פתוחים</a><a class="btn btn--ghost" href="${LIFTS_LIVE}" target="_blank" rel="noopener">מעליות פתוחות</a></div></section>
+    <section class="card slope-live"><h3>למי שמתחיל</h3><p>מהקל לקשה: <bdi>Tre Larici</bdi> או <bdi>Scoiattolo</bdi>, אחר כך <bdi>Presanella</bdi>, ואז <bdi>Valena</bdi> ו-<bdi>San Bartolomeo</bdi>. כשמרגישים בטוחים, <bdi>Valbiolo</bdi>.</p><p class="muted">ההמלצה לפי האורך והירידה בגובה. כדאי לשאול את המדריך לפני שעולים שלב.</p></section>
+    <div data-slopes>${slopesBody(h)}</div>
+    <p class="muted" style="margin-top:18px">הצבעים והאורכים מהאתר הרשמי, נכון ל-13.12.2026.</p>`);
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-slope]'); if (!b) return;
+    slopeC = b.dataset.slope;
+    const box = document.querySelector('[data-slopes]'); if (box) box.innerHTML = slopesBody(h0);
+  });
+
   // ---------- חיפוש בכל האפליקציה ----------
   let gq = '';
   const norm = v => String(v ?? '').toLowerCase().replace(/[\u0591-\u05C7"'׳״`]/g, '').replace(/\s+/g, ' ').trim();
@@ -559,6 +609,8 @@
     const anyHit = text => { const t = norm(text); return words.some(w => t.includes(w)); };
     const sosHits = SOS.filter(s => hit(`חירום טלפון ${s.name} ${s.note} ${s.find || ''}`));
     if (sosHits.length) groups.push(`<section class="section"><div class="section__head"><h2>חירום</h2><a href="#/x/sos">למסך החירום</a></div><div class="list">${sosHits.map(s => sosRow(h, s)).join('')}</div></section>`);
+    const slopeHits = ALL_SLOPES.filter(s => hit(`מסלול סקי ${s.name} ${s.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '')} ${s.he} ${SLOPE_C[s.c].n} ${SLOPE_C[s.c].c} ${s.area}`));
+    if (slopeHits.length) groups.push(`<section class="section"><div class="section__head"><h2>מסלולי סקי</h2><a href="#/x/slopes">לכל המסלולים</a></div><div class="gs-where">${h.icon('map')}<span>נמצא ב: <b>בית ‹ מסלולים</b></span></div><div class="card slope-l">${slopeHits.slice(0, 12).map(s => slopeRow(h, s)).join('')}</div></section>`);
     for (const id of ['docs', 'phones', 'tasks', 'expenses', 'gear', 'memories']) {
       const t = h.table(id); if (!t) continue;
       const fs = t.fields.filter(f => !['photo', 'media', 'file'].includes(f.type));
