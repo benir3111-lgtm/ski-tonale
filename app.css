@@ -642,13 +642,13 @@ html, body { overscroll-behavior-x: none; }
 @media (prefers-reduced-motion: reduce) { .alarm__i { animation: none; } }
 
 /* מסלולי הסקי */
-.slope-live { margin-top: 12px; }
+.slope-live { margin-top: 12px; padding: 16px 18px; }
 .slope-live h3 { margin: 0 0 4px; }
 .slope-live p { margin: 4px 0 0; line-height: 1.6; }
 .slope-live .btn-row { margin-top: 12px; flex-wrap: wrap; }
 .slope-f { margin-top: 16px; }
 .slope-n { margin: 0 0 8px; }
-.slope-l { padding-block: 4px; }
+.slope-l { padding: 4px 16px; }
 .slope { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .slope:last-child { border-bottom: 0; }
 .slope__dot { width: 18px; height: 18px; flex: none; border-radius: 50%; background: #2F86C9; }
