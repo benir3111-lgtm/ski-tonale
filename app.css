@@ -670,11 +670,11 @@ a.slope { color: inherit; text-decoration: none; }
 .slope-all { margin-top: 16px; width: 100%; }
 .slope-tip { margin: 10px 2px 0; }
 .smap { position: relative; margin-top: 12px; height: min(56vh, 520px); min-height: 320px; border-radius: var(--radius-lg); overflow: hidden; background: #DCE6EE; box-shadow: var(--shadow); touch-action: none; }
-.smap__in, .smap__map { position: absolute; inset: 0; }
+.smap .smap__in, .smap .smap__map { position: absolute; inset: 0; }
 .smap__msg { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 20px; text-align: center; background: #DCE6EE; color: #15181F; }
 .smap__msg:empty { display: none; }
 .smap__pin { padding: 2px 10px; border-radius: 999px; background: #fff; color: #15181F; font: 800 13px/1.5 Heebo, sans-serif; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
-.smap .maplibregl-ctrl-attrib { direction: ltr; font-size: 11px; }
+.smap-src { margin-top: 8px; font-size: 12px; text-align: right; }
 .slope-one { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; font-size: 16px; }
 .slope-one .slope__st { margin: 0; margin-inline-start: auto; }
 .slope-one__warn { color: #C62A2F; font-weight: 700; }

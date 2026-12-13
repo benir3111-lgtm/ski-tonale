@@ -668,7 +668,7 @@
     const tiles = (t, o) => ({ type: 'raster', tiles: [t], tileSize: 256, ...o });
     try {
       smap.map = new ml.Map({
-        container: el.querySelector('.smap__map'), attributionControl: false, maxPitch: 78, center: [10.565, 46.26], zoom: 12, fadeDuration: 100,
+        container: el.querySelector('.smap__map'), attributionControl: false, maxPitch: 78, locale: { 'NavigationControl.ZoomIn': 'להתקרב', 'NavigationControl.ZoomOut': 'להתרחק', 'NavigationControl.ResetBearing': 'ליישר לצפון', 'GeolocateControl.FindMyLocation': 'איפה אני', 'GeolocateControl.LocationNotAvailable': 'אין מיקום', 'Map.Title': 'מפת ההר' }, center: [10.565, 46.26], zoom: 12, fadeDuration: 100,
         style: { version: 8, sources: {
           sat: tiles('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxzoom: 17, attribution: 'צילום: Esri, Maxar, Earthstar Geographics' }),
           dem: { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 13, encoding: 'terrarium', attribution: 'גובה: Mapzen Terrain Tiles' },
@@ -687,7 +687,7 @@
       });
     } catch { smapMsg('<b>הטלפון הזה לא מצליח להציג מפה בתלת ממד</b>'); return; }
     const m = smap.map;
-    m.addControl(new ml.AttributionControl({ compact: true }), 'bottom-left');
+
     m.addControl(new ml.NavigationControl({ visualizePitch: true }), 'top-left');
     m.addControl(new ml.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), 'top-left');
     m.on('load', () => { if (!smap || smap.map !== m) return; smapMsg(''); smapView(s, 0); });
@@ -738,7 +738,8 @@
     return `${s ? h.top(s.name, `${s.he} · ${s.area}`, '#/x/slopes') : h.top('כל המסלולים על ההר', 'לוחצים על קו כדי לפתוח אותו', '#/x/slopes')}
       <div class="smap" data-smap></div>
       ${s ? `<section class="card slope-live" data-slope-one>${slopeOneHtml(h, s)}</section>` : '<p class="muted slope-key"><span class="slope__dot slope__dot--b"></span>קל<span class="slope__dot slope__dot--r"></span>בינוני<span class="slope__dot slope__dot--k"></span>קשה · קו לבן מקווקו: מעלית</p>'}
-      <p class="muted" style="margin-top:14px">שתי אצבעות מסובבות ומטות את ההר. הצילום מהקיץ, והקו מקורב. על ההר הולכים רק לפי השילוט.</p>`;
+      <p class="muted" style="margin-top:14px">שתי אצבעות מסובבות ומטות את ההר. הצילום מהקיץ, והקו מקורב. על ההר הולכים רק לפי השילוט.</p>
+      <p class="muted smap-src" dir="ltr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · Esri, Maxar, Earthstar Geographics · Mapzen</p>`;
   });
   window.addEventListener('hashchange', () => { if (!onMapView()) smapClose(); });
   document.addEventListener('click', e => {
