@@ -704,3 +704,13 @@ a.slope { color: inherit; text-decoration: none; }
 .upq .btn-row { margin: 4px 0 0; }
 .upq .btn-row:empty { display: none; }
 .upq .btn--ghost { color: #fff; background: transparent; border-color: rgba(255,255,255,.4); }
+.pair > b { font-size: 24px; }
+.pair > span { font-size: 17px; }
+.pair__sum { grid-column: 1 / -1; margin: 0; color: var(--muted); }
+.pair details { align-self: center; }
+.pair summary { cursor: pointer; padding: 8px 0; text-decoration: underline; color: var(--muted); }
+.pair details[open] { grid-column: 1 / -1; }
+.pair ul { margin: 0 0 8px; padding: 0; list-style: none; }
+.pair li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; }
+.pair .btn { justify-self: end; }
+.pair__rate { margin: 10px 0 0; font-size: 14px; }
