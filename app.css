@@ -442,6 +442,12 @@ button.status.cycle { border: 0; cursor: pointer; min-height: 36px; padding: 0 1
 .bal-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .bal-row:last-child { border-bottom: 0; }
 .bal-row > span { font-family: var(--font-head); font-weight: 800; }
+.pairs { margin-top: 12px; }
+.pair { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.pair:last-child { border-bottom: 0; padding-bottom: 0; }
+.pair > b { font-family: var(--font-head); font-size: 20px; font-weight: 800; }
+.pair > b.pair__ok { font-size: 16px; color: var(--muted); }
+.pair > small { grid-column: 1 / -1; color: var(--muted); line-height: 1.5; }
 .settle { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px; border-radius: var(--radius); background: var(--surface-2); }
 .settle > span { flex: 1 1 140px; }
 .settle > b { font-family: var(--font-head); font-size: 18px; }
