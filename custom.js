@@ -244,6 +244,7 @@
       <div class="quick">
         <a class="chip-btn chip-btn--sos" href="#/x/sos">${h.icon('phone')}חירום</a>
         <a class="chip-btn" href="#/x/slopes">${h.icon('map')}מסלולים</a>
+        <a class="chip-btn" href="#/x/zmanim">${h.icon('clock')}זמני תפילות</a>
         <a class="chip-btn" href="#/x/malchus">${h.icon('file')}דבר מלכות</a>
         <a class="chip-btn" href="#/t/expenses/new">${h.icon('plus')}הוצאה</a>
         <a class="chip-btn" href="#/t/memories/new">${h.icon('camera')}תמונה</a>
@@ -790,6 +791,47 @@
     <p class="muted" style="margin-top:14px">בחלק מהטלפונים החוברת נפתחת בעמוד הראשון. אז גוללים לעמוד שכתוב כאן. יש גם אפליקציה רשמית: <a href="https://play.google.com/store/apps/details?id=com.dvarmalchus.app" target="_blank" rel="noopener">לאנדרואיד</a> או <a href="https://apps.apple.com/il/app/id1098319920" target="_blank" rel="noopener">לאייפון</a>.</p>`);
   document.addEventListener('click', e => { const b = e.target.closest('[data-dm]'); if (!b) return; dmDay = +b.dataset.dm; const x = document.querySelector('[data-dm-box]'); if (x) x.innerHTML = dmBody(h0); });
 
+  // ---------- זמני התפילות בימי הטיול ----------
+  // מחושבים מראש (hebcal, אומתו בחישוב נפרד), ולכן עובדים בלי קליטה. t פאסו טונלה, m מלפנסה. r הזמן המקובל, c לפי בעל התניא
+  // תחילת זמן מעוגלת למעלה וסוף זמן למטה. שעון איטליה, 13 עד 17.12.2026
+  const ZM = {'t':{'r':{'alot':['06:15','06:15','06:16','06:17','06:17'],'tefilin':['06:51','06:52','06:52','06:53','06:54'],'netz':['07:53','07:53','07:54','07:55','07:56'],'shmaM':['09:25','09:26','09:27','09:27','09:28'],'shma':['10:01','10:02','10:03','10:03','10:04'],'tfila':['10:45','10:45','10:46','10:46','10:47'],'hatzot':['12:11','12:12','12:12','12:13','12:13'],'gdola':['12:34','12:34','12:35','12:35','12:36'],'ktana':['14:44','14:44','14:44','14:45','14:45'],'plag':['15:38','15:38','15:38','15:39','15:39'],'shkia':['16:31','16:31','16:31','16:32','16:32'],'tzet':['17:23','17:23','17:23','17:24','17:24'],'layla':['00:11','00:12','00:12','00:13','00:13']},'c':{'alot':['06:10','06:11','06:11','06:12','06:13'],'tefilin':['06:51','06:52','06:52','06:53','06:54'],'netz':['07:53','07:53','07:54','07:55','07:56'],'shma':['09:59','09:59','10:00','10:01','10:01'],'tfila':['10:43','10:44','10:44','10:45','10:45'],'hatzot':['12:11','12:12','12:12','12:13','12:13'],'gdola':['12:34','12:35','12:35','12:36','12:36'],'ktana':['14:47','14:47','14:47','14:48','14:48'],'plag':['15:42','15:42','15:42','15:43','15:43'],'shkia':['16:31','16:31','16:31','16:32','16:32'],'tzet':['17:07','17:07','17:07','17:07','17:08'],'layla':['00:11','00:12','00:12','00:13','00:13']}},'m':{'r':{'alot':['06:21','06:22','06:22','06:23','06:24'],'tefilin':['06:57','06:58','06:58','06:59','07:00'],'netz':['07:58','07:58','07:59','08:00','08:01'],'shmaM':['09:32','09:32','09:33','09:34','09:34'],'shma':['10:08','10:08','10:09','10:10','10:10'],'tfila':['10:51','10:52','10:53','10:53','10:54'],'hatzot':['12:19','12:19','12:20','12:20','12:21'],'gdola':['12:42','12:42','12:42','12:43','12:43'],'ktana':['14:53','14:53','14:53','14:54','14:54'],'plag':['15:47','15:47','15:48','15:48','15:48'],'shkia':['16:41','16:41','16:41','16:41','16:42'],'tzet':['17:32','17:32','17:32','17:33','17:33'],'layla':['00:19','00:19','00:20','00:20','00:21']},'c':{'alot':['06:16','06:17','06:18','06:18','06:19'],'tefilin':['06:57','06:58','06:58','06:59','07:00'],'netz':['07:58','07:58','07:59','08:00','08:01'],'shma':['10:05','10:06','10:06','10:07','10:08'],'tfila':['10:50','10:50','10:51','10:51','10:52'],'hatzot':['12:19','12:19','12:20','12:20','12:21'],'gdola':['12:42','12:42','12:43','12:43','12:44'],'ktana':['14:56','14:56','14:56','14:57','14:57'],'plag':['15:51','15:51','15:52','15:52','15:52'],'shkia':['16:41','16:41','16:41','16:41','16:42'],'tzet':['17:16','17:16','17:16','17:17','17:17'],'layla':['00:19','00:19','00:20','00:20','00:21']}}};
+  const ZM_HE = ['ג׳ בטבת', 'ד׳ בטבת', 'ה׳ בטבת', 'ו׳ בטבת', 'ז׳ בטבת'], ZM_DAY = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי'];
+  const ZM_P = [
+    ['שחרית', 'clock', [['alot', 'עלות השחר'], ['tefilin', 'טלית ותפילין, החל מ-'], ['netz', 'הנץ החמה'], ['shmaM', 'סוף קריאת שמע, מגן אברהם'], ['shma', 'סוף קריאת שמע'], ['tfila', 'סוף זמן תפילה'], ['hatzot', 'חצות היום']]],
+    ['מנחה', 'clock', [['gdola', 'מנחה גדולה, החל מ-'], ['ktana', 'מנחה קטנה, החל מ-'], ['plag', 'פלג המנחה'], ['shkia', 'שקיעה']]],
+    ['ערבית', 'clock', [['tzet', 'צאת הכוכבים'], ['layla', 'חצות הלילה']]]
+  ];
+  let zmDay = null, zmPlace = 't';
+  const zmWay = () => { try { return localStorage.getItem('ski-zmanim') === 'c' ? 'c' : 'r'; } catch { return 'r'; } };
+  const romeNow = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, x.value])); return { day: p.month === '12' && p.year === '2026' ? +p.day - 13 : -1, hm: `${p.hour}:${p.minute}` }; };
+  function zmBody(h) {
+    const now = romeNow(), today = now.day >= 0 && now.day < 5 ? now.day : -1, d = zmDay ?? Math.max(0, today), way = zmWay(), z = ZM[zmPlace][way];
+    const pill = (on, attr, t) => `<button class="chip-btn ${on ? 'on' : ''}" ${attr} aria-pressed="${on}">${t}</button>`;
+    // חצות הלילה חל אחרי חצות, לכן הוא תמיד האחרון ביום
+    const key = k => (k === 'layla' ? '24' + z[k][d] : z[k][d]);
+    const next = d === today ? ZM_P.flatMap(g => g[2]).filter(([k]) => z[k] && key(k) > now.hm).sort((a, b) => (key(a[0]) < key(b[0]) ? -1 : 1))[0] : null;
+    return `<div class="pills slope-f">${ZM_DAY.map((n, i) => pill(i === d, `data-zm-day="${i}"`, n + (i === today ? ' · היום' : ''))).join('')}</div>
+      <div class="pills slope-f">${pill(zmPlace === 't', 'data-zm-place="t"', 'פאסו טונלה')}${pill(zmPlace === 'm', 'data-zm-place="m"', 'שדה התעופה מלפנסה')}</div>
+      <p class="muted zm-date">יום ${ZM_DAY[d]}, ${ZM_HE[d]} תשפ״ז · ${13 + d}.12 · שעון איטליה</p>
+      ${next ? `<section class="card slope-live zm-next"><span>הזמן הבא</span><b class="ltr">${z[next[0]][d]}</b><span>${next[1].replace(', החל מ-', '')}</span></section>` : ''}
+      ${ZM_P.map(([t, , rows]) => `<section class="section"><div class="section__head"><h2>${t}</h2></div><div class="card slope-l">${rows.filter(([k]) => z[k]).map(([k, n]) => `<div class="zm ${next && next[0] === k ? 'zm--next' : d === today && key(k) <= now.hm ? 'zm--past' : ''}"><span>${k === 'shma' && way === 'r' ? 'סוף קריאת שמע, הגר״א' : n.replace(', החל מ-', ', החל מהשעה')}</span><b class="ltr">${z[k][d]}</b></div>`).join('')}</div></section>`).join('')}
+      <section class="section"><div class="section__head"><h2>לפי איזה מנהג?</h2></div><div class="pills">${pill(way === 'r', 'data-zm-way="r"', 'הזמן המקובל')}${pill(way === 'c', 'data-zm-way="c"', 'מנהג חב״ד')}</div></section>`;
+  }
+  const zmPaint = () => { const x = document.querySelector('[data-zm]'); if (x) x.innerHTML = zmBody(h0); };
+  L.view('zmanim', (params, h) => `${h.top('זמני התפילות', 'לכל ימי הטיול, גם בלי קליטה', '#/')}
+    <div data-zm>${zmBody(h)}</div>
+    <div class="btn-row"><a class="btn btn--ghost" href="#/x/malchus">${h.icon('file')}דבר מלכות</a></div>
+    <p class="muted" style="margin-top:14px">הזמנים מחושבים, לפי אופק ישר בלי ההרים. כדאי להשאיר כמה דקות רזרבה, ובשאלה הלכתית לשאול רב. מקור: <a href="https://www.hebcal.com/zmanim" target="_blank" rel="noopener">Hebcal</a>.</p>`);
+  setInterval(zmPaint, 60e3);
+  window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/x/zmanim')) zmDay = null; });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-zm-day], [data-zm-place], [data-zm-way]'); if (!b) return;
+    if (b.dataset.zmDay) zmDay = +b.dataset.zmDay;
+    if (b.dataset.zmPlace) zmPlace = b.dataset.zmPlace;
+    if (b.dataset.zmWay) { try { localStorage.setItem('ski-zmanim', b.dataset.zmWay); } catch { /* ריק */ } }
+    zmPaint();
+  });
+
   // ---------- חיפוש בכל האפליקציה ----------
   let gq = '';
   const norm = v => String(v ?? '').toLowerCase().replace(/[\u0591-\u05C7"'׳״`]/g, '').replace(/\s+/g, ' ').trim();
@@ -812,6 +854,7 @@
     const anyHit = text => { const t = norm(text); return words.some(w => t.includes(w)); };
     const sosHits = SOS.filter(s => hit(`חירום טלפון ${s.name} ${s.note} ${s.find || ''}`));
     if (sosHits.length) groups.push(`<section class="section"><div class="section__head"><h2>חירום</h2><a href="#/x/sos">למסך החירום</a></div><div class="list">${sosHits.map(s => sosRow(h, s)).join('')}</div></section>`);
+    if (hit('זמני תפילות תפילה זמנים שחרית מנחה ערבית קריאת שמע תפילין נץ שקיעה צאת הכוכבים חצות')) groups.push(`<section class="section"><div class="section__head"><h2>זמני התפילות</h2></div><div class="list"><a class="item" href="#/x/zmanim"><span class="item__av">${h.icon('clock')}</span><span class="item__main"><b>זמני התפילות</b><small>לכל ימי הטיול</small></span></a></div></section>`);
     if (hit('דבר מלכות חוברת פרשת ויגש חומש תניא רמבם היום יום תפילת הדרך תפילין תהלים לימוד יהדות')) groups.push(`<section class="section"><div class="section__head"><h2>דבר מלכות</h2></div><div class="list"><a class="item" href="#/x/malchus"><span class="item__av">${h.icon('file')}</span><span class="item__main"><b>דבר מלכות</b><small>${h.esc(DM.title)}</small></span></a></div></section>`);
     const slopeHits = ALL_SLOPES.filter(s => hit(`מסלול סקי ${s.name} ${s.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '')} ${s.he} ${SLOPE_C[s.c].n} ${SLOPE_C[s.c].c} ${s.area}`));
     if (slopeHits.length) groups.push(`<section class="section"><div class="section__head"><h2>מסלולי סקי</h2><a href="#/x/slopes">לכל המסלולים</a></div><div class="gs-where">${h.icon('map')}<span>נמצא ב: <b>בית ‹ מסלולים</b></span></div><div class="card slope-l">${slopeHits.slice(0, 12).map(s => slopeRow(h, s)).join('')}</div></section>`);
