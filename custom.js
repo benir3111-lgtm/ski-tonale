@@ -711,13 +711,26 @@
     const turn = (a, b) => ((b - a + 540) % 360) - 180;
     let br = bearing(pos(0), pos(look)), t0 = 0, last = 0, mine = smap;
     const b = document.querySelector('[data-fly] span'); if (b) b.textContent = 'עצירה';
-    m.jumpTo({ center: pos(0), zoom: 15.7, pitch: 66, bearing: br });
+    // המצלמה מאחור ולמעלה. כשההר מאחור תלול, היא עולה כדי לא להיכנס לתוכו
+    const Z = 15.3, far = 1.5 * m.getContainer().clientHeight * 40075016 * Math.cos(46.25 * Math.PI / 180) / (512 * 2 ** Z);
+    const high = p => { const v = m.queryTerrainElevation(p); return Number.isFinite(v) ? v : null; };
+    const tilt = (c, deg) => {
+      const base = high(c), r = deg * Math.PI / 180; if (base === null) return 45;
+      for (let p = 64; p > 15; p -= 4) {
+        const a = p * Math.PI / 180;
+        if ([.2, .4, .6, .8, 1].every(t => { const back = t * far * Math.sin(a), e = high([c[0] - Math.sin(r) * back / k, c[1] - Math.cos(r) * back / 111320]); return e === null || e - base + 30 + 60 * t < t * far * Math.cos(a) + (t < .3 ? 60 : 0); })) return p;
+      }
+      return 15;
+    };
+    let pt = tilt(pos(0), br);
+    m.jumpTo({ center: pos(0), zoom: Z, pitch: pt, bearing: br });
     const step = now => {
       if (smap !== mine || !mine.raf) return;
       if (!t0) t0 = last = now;
       const f = Math.min(1, (now - t0) / ms), here = pos(f * total), want = bearing(pos(f * total - look / 3), pos(Math.min(total, f * total + look)));
-      br += turn(br, want) * Math.min(1, (now - last) / 900); last = now;
-      m.jumpTo({ center: here, zoom: 15.7, pitch: 66, bearing: br });
+      br += turn(br, want) * Math.min(1, (now - last) / 900);
+      const p2 = tilt(here, br); pt += (p2 - pt) * Math.min(1, (now - last) / (p2 < pt ? 350 : 1200)); last = now;
+      m.jumpTo({ center: here, zoom: Z, pitch: pt, bearing: br });
       m.getSource('dot').setData({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: here } });
       if (f < 1) mine.raf = requestAnimationFrame(step); else { smapStop(); setTimeout(() => { if (smap === mine && !mine.raf) { m.getSource('dot').setData({ type: 'FeatureCollection', features: [] }); smapView(s, 1800); } }, 900); }
     };
