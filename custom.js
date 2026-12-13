@@ -247,7 +247,7 @@
         <a class="chip-btn" href="#/x/zmanim">${h.icon('clock')}זמני תפילות</a>
         <a class="chip-btn" href="#/x/malchus">${h.icon('file')}דבר מלכות</a>
         <a class="chip-btn" href="#/t/expenses/new">${h.icon('plus')}הוצאה</a>
-        <a class="chip-btn" href="#/t/memories/new">${h.icon('camera')}תמונה</a>
+        <label class="chip-btn">${h.icon('camera')}תמונות וסרטונים<input type="file" accept="image/*,video/*" multiple data-many hidden></label>
         <a class="chip-btn" href="#/t/gear/new">${h.icon('plus')}פריט לציוד</a>
         <a class="chip-btn" href="#/t/tasks/new">${h.icon('plus')}משימה</a>
         <a class="chip-btn" href="#/t/docs">${h.icon('file')}מסמכים</a>
@@ -905,6 +905,68 @@
   // כשנכנסים לחיפוש, המקלדת נפתחת מיד
   window.addEventListener('hashchange', () => { if (location.hash.startsWith('#/x/search')) setTimeout(() => { const i = document.querySelector('[data-gsearch]'); if (i && !gq) i.focus(); }, 60); });
 
+  // ---------- העלאת תמונות וסרטונים, כמה שרוצים ----------
+  // התור חי מחוץ למסך, ולכן ממשיך גם כשעוברים בין מסכים. שניים במקביל, וניסיון חוזר לבד כשהקליטה נופלת
+  const up = { wait: [], bad: [], busy: 0, done: 0, total: 0, el: null, lock: null };
+  const MAX_MB = 50;
+  const upText = n => (n === 1 ? 'קובץ אחד' : `${n} קבצים`);
+  function upPaint() {
+    const working = up.busy || up.wait.length;
+    if (!up.el) { up.el = document.createElement('div'); up.el.className = 'upq'; up.el.setAttribute('role', 'status'); document.body.append(up.el); }
+    const n = up.done + up.bad.length, off = working && navigator.onLine === false;
+    const why = [...new Set(up.bad.map(b => b.why))];
+    up.el.innerHTML = `<div class="upq__top"><b>${working ? (off ? 'אין קליטה, ממשיך לבד כשתחזור' : `מעלה ${Math.min(n + 1, up.total)} מתוך ${up.total}`) : up.bad.length ? `עלו ${up.done} מתוך ${up.total}` : up.done === 1 ? 'עלה בהצלחה' : `כל ${up.done} הקבצים עלו`}</b>${working ? '' : '<button class="link-btn" data-up-close>סגירה</button>'}</div>
+      <div class="upq__bar"><i style="width:${up.total ? Math.round(n / up.total * 100) : 0}%"></i></div>
+      ${working ? '<small>אפשר לעבור בין מסכים. רק לא לסגור את האפליקציה.</small>' : ''}
+      ${up.bad.length ? `<small class="upq__bad">${upText(up.bad.length)} לא ${up.bad.length === 1 ? 'עלה' : 'עלו'}. ${h0.esc(why.join(' '))}</small>` : ''}
+      ${working ? '' : `<div class="btn-row">${up.bad.some(b => !b.final) ? '<button class="btn btn--primary btn--sm" data-up-retry>לנסות שוב</button>' : ''}${location.hash.startsWith('#/x/album') ? '' : '<a class="btn btn--ghost btn--sm" href="#/x/album" data-up-close>לתיעוד מהטיול</a>'}</div>`}`;
+  }
+  async function upOne(f) {
+    const big = f.size > MAX_MB * 1048576 && !/^image\//.test(f.type);
+    if (big) { up.bad.push({ f, final: true, why: `סרטון יכול להיות עד ${MAX_MB}MB. כדאי לקצר אותו בגלריה ולנסות שוב.` }); return; }
+    let url = '';
+    for (let n = 0; ; n++) {
+      try {
+        if (!url) url = await h0.upload(f, 'media');
+        const d = new Date(f.lastModified || Date.now());
+        await h0.save('memories', { media: url, caption: '', by: h0.me() || '', day: isoDay(d), at: d.toISOString() });
+        up.done++; return;
+      } catch (err) {
+        const msg = (err && err.message) || '';
+        if (/לקרוא|MB/.test(msg)) { up.bad.push({ f, final: true, why: msg.includes('לקרוא') ? 'יש קובץ שהטלפון לא מצליח לקרוא.' : msg }); return; }
+        if (n >= 4) { up.bad.push({ f, why: 'החיבור נפל.' }); return; }
+        if (navigator.onLine === false) { upPaint(); await new Promise(r => { const t = setTimeout(r, 120e3); window.addEventListener('online', () => { clearTimeout(t); r(); }, { once: true }); }); }
+        else await new Promise(r => setTimeout(r, 1500 * (n + 1)));
+      }
+    }
+  }
+  async function upRun() {
+    while (up.wait.length) { const f = up.wait.shift(); up.busy++; upPaint(); await upOne(f); up.busy--; upPaint(); }
+    if (up.busy || !window.tripUploading) return;
+    window.tripUploading = false;
+    if (up.lock) { up.lock.release().catch(() => {}); up.lock = null; }
+    if (/^#\/(x\/album|t\/memories)?$/.test(location.hash || '#/')) h0.render();
+    if (!up.bad.length) setTimeout(() => { if (!window.tripUploading && up.el && !up.bad.length) { up.el.remove(); up.el = null; } }, 5000);
+  }
+  function upAdd(files) {
+    if (!up.busy && !up.wait.length) { up.done = 0; up.total = 0; up.bad = []; }
+    up.wait.push(...files); up.total += files.length;
+    const first = !window.tripUploading;
+    window.tripUploading = true;
+    if (first && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { if (window.tripUploading) up.lock = l; else l.release(); }).catch(() => {});
+    upPaint();
+    for (let k = up.busy; k < 2; k++) upRun();
+  }
+  window.addEventListener('beforeunload', e => { if (window.tripUploading) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('online', () => { if (window.tripUploading) upPaint(); });
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-up-retry]')) { const again = up.bad.filter(b => !b.final).map(b => b.f); upAdd(again); }
+    else if (e.target.closest('[data-up-close]') && !window.tripUploading && up.el) { up.el.remove(); up.el = null; }
+  });
+  // הטופס של תמונה אחת הוחלף בהעלאה של כמה שרוצים. כיתוב מוסיפים בלחיצה על התמונה
+  const upNew = () => { if (location.hash.startsWith('#/t/memories/new')) location.replace('#/x/album'); };
+  window.addEventListener('hashchange', upNew); upNew();
+
   // ---------- אלבום ----------
   function tile(h, m) {
     if (!m.media) return `<span class="tile__empty">${h.icon('camera')}</span>`;
@@ -917,7 +979,7 @@
     return (h.rows.memories || []).filter(m => m.media && !receipts.has(m.media));
   }
   const dayKey = m => m.day ? String(m.day).slice(0, 10) : isoDay(m.created_at);
-  const byTime = (a, b) => (dayKey(a).localeCompare(dayKey(b))) || (new Date(a.created_at) - new Date(b.created_at));
+  const byTime = (a, b) => (dayKey(a).localeCompare(dayKey(b))) || (new Date(a.at || a.created_at) - new Date(b.at || b.created_at));
   const DAY_NAMES = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
   function chapters(h) {
     const from = parseDay(h.trip.from);
@@ -961,9 +1023,8 @@
           ${media.length ? `<button class="btn btn--primary" data-show="0">▶ סרט הטיול</button>` : ''}
         </div>
       </section>
-      <div class="pick-row pick-row--big"><label class="btn btn--primary">${h.icon('camera')}צילום תמונה<input type="file" accept="image/*" capture="environment" data-many hidden></label><label class="btn btn--primary">${h.icon('video')}צילום סרטון<input type="file" accept="video/*" capture="environment" data-many hidden></label></div>
-      <label class="upload-many card">${h.icon('image')}<span><b>העלאה מהגלריה</b><small>אפשר לבחור הרבה תמונות וסרטונים בבת אחת. הם מסתדרים לבד לפי יום הצילום.</small></span><input type="file" accept="image/*,video/*" multiple data-many hidden></label>
-      <p class="muted upload-status" data-upload-status hidden></p>
+      <label class="upload-many card">${h.icon('image')}<span><b>העלאת תמונות וסרטונים</b><small>בוחרים מהגלריה כמה שרוצים בבת אחת. הם מסתדרים לבד לפי יום הצילום. סרטון: עד 50MB.</small></span><input type="file" accept="image/*,video/*" multiple data-many hidden></label>
+      <div class="pick-row pick-row--big"><label class="btn btn--ghost">${h.icon('camera')}צילום תמונה<input type="file" accept="image/*" capture="environment" data-many hidden></label><label class="btn btn--ghost">${h.icon('video')}צילום סרטון<input type="file" accept="video/*" capture="environment" data-many hidden></label></div>
       ${media.length ? `<p class="album-who">${counts.map(([p, n]) => `<span><b>${h.esc(p)}</b> ${n}</span>`).join('')}</p>` : ''}
       ${list.map(chapterHtml).join('')}
       <p class="muted album-note">רק תמונות וסרטונים מהטיול. קבלות וחשבוניות מצרפים להוצאה, לא לכאן.</p>`;
@@ -1264,20 +1325,8 @@
     const inp = e.target.closest('[data-many]');
     if (!inp || !inp.files.length) return;
     const files = [...inp.files];
-    const status = document.querySelector('[data-upload-status]');
-    let done = 0, failed = 0;
-    const show = () => { if (status) { status.hidden = false; status.textContent = `מעלה ${done + failed + 1} מתוך ${files.length}...`; } };
-    for (const f of files) {
-      show();
-      try {
-        const url = await h0.upload(f, 'media');
-        const d = f.lastModified ? new Date(f.lastModified) : new Date();
-        await h0.save('memories', { media: url, caption: '', by: h0.me() || '', day: isoDay(d) });
-        done++;
-      } catch (err) { failed++; h0.toast(err.message || 'קובץ אחד לא עלה'); }
-    }
-    h0.render();
-    h0.toast(failed ? `עלו ${done}, ${failed} לא עלו` : `עלו ${done} קבצים לאלבום`);
+    inp.value = ''; // כדי שאפשר יהיה לבחור שוב את אותו קובץ
+    upAdd(files);
   });
 })();
 

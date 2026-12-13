@@ -85,7 +85,9 @@
     if (m.chat) { const { chat, ...msg } = m; post({ by: h.me(), ...msg }).catch(() => {}); return; }
     queue.push(m);
     clearTimeout(timer);
-    timer = setTimeout(flush, 6000);
+    // בזמן העלאה של הרבה קבצים מחכים לסוף, כדי שהחברים יקבלו התראה אחת
+    const go = () => { if (window.tripUploading) timer = setTimeout(go, 3000); else flush(); };
+    timer = setTimeout(go, 6000);
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(true); });
   window.addEventListener('pagehide', () => flush(true));
