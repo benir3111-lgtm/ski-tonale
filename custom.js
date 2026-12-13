@@ -264,7 +264,6 @@
   // ---------- חשבון ----------
   // ---------- המרה מיורו לשקל ----------
   const ILS_KEY = 'ski-bal-ils', RATE_KEY = 'ski-rates';
-  const ilsOn = () => localStorage.getItem(ILS_KEY) === '1';
   const savedRate = () => { try { return JSON.parse(localStorage.getItem(RATE_KEY)) || null; } catch { return null; } };
   async function fetchRate() {
     const old = savedRate();
@@ -277,13 +276,6 @@
       localStorage.setItem(RATE_KEY, JSON.stringify(v));
       return v;
     } catch { if (old) return old; throw new Error('אין חיבור לשערי המטבע כרגע. נסו שוב עוד רגע'); }
-  }
-  function combined(h, b, rt) {
-    const P = h.people;
-    const r2 = n => Math.round(n * 100) / 100;
-    const net = Object.fromEntries(P.map(p => [p, b['€'].net[p] * rt.rate + b['$'].net[p] * rt.usd + b['₪'].net[p]]));
-    const pick = k => Object.fromEntries(P.map(p => [p, r2(b['€'][k][p] * rt.rate + b['$'][k][p] * rt.usd + b['₪'][k][p])]));
-    return { total: r2(b['€'].total * rt.rate + b['$'].total * rt.usd + b['₪'].total), net, paid: pick('paid'), owes: pick('owes'), personal: pick('personal'), settle: settle(net) };
   }
   // כמה כל אחד חייב לכל אחד, ישירות ובלי לעבור דרך השלישי. כל מטבע נשמר בנפרד ומדויק, והשער רק לסכום הכולל בשקלים
   function pairDebts(h, rt) {
@@ -327,6 +319,26 @@
       ${rt ? `<p class="muted pair__rate">הסכום בשקלים לפי ${rt.rate.toFixed(3)} ₪ ליורו, נכון ל-${h.esc(ilsDay(rt.date))}.</p>` : ''}
     </section>`;
   }
+  // לכל אחד: כמה חייבים לו, כמה הוא חייב, ומה נשאר אחרי הקיזוז. הכל מאותם סכומים שמופיעים ב"מי חייב למי"
+  function personSums(h, rt) {
+    const all = pairDebts(h, rt).map(x => ({ ...x, total: Math.round(x.total) })).filter(x => x.total);
+    return Object.fromEntries(h.people.map(p => {
+      const get = all.filter(x => x.to === p), owe = all.filter(x => x.from === p);
+      const sum = l => l.reduce((n, x) => n + x.total, 0);
+      return [p, { get, owe, sumGet: sum(get), sumOwe: sum(owe), net: sum(get) - sum(owe) }];
+    }));
+  }
+  function personsHtml(h, rt) {
+    const m = n => `<span class="ltr">${h.esc(h.money(Math.abs(n), '₪'))}</span>`;
+    const s = personSums(h, rt), me = h.me();
+    return `<section class="card set persons"><h3>הסיכום של כל אחד</h3>
+      ${[...h.people].sort((a, b) => (b === me) - (a === me)).map(p => {
+        const x = s[p], lines = [...x.get.map(q => `<li><span>${h.esc(q.from)} חייב לו</span>${m(q.total)}</li>`), ...x.owe.map(q => `<li><span>${x.get.length ? 'פחות: הוא' : 'הוא'} חייב ל${h.esc(q.to)}</span>${m(q.total)}</li>`)];
+        const end = !x.net ? 'מאוזן' : x.net > 0 ? (x.owe.length ? 'נשאר לו לקבל' : 'מגיע לו בסך הכול') : (x.get.length ? 'נשאר לו לשלם' : 'חייב בסך הכול');
+        return `<div class="person"><b>${h.esc(p)}</b><ul>${lines.join('')}<li class="person__end ${x.net > 0 ? 'pos' : x.net < 0 ? 'neg' : ''}"><span>${end}</span>${x.net ? m(x.net) : ''}</li></ul></div>`;
+      }).join('')}
+    </section>`;
+  }
   // במסך החשבון השער מתרענן ברקע
   const rateRefresh = async () => {
     if (!location.hash.startsWith('#/x/balance')) return;
@@ -346,33 +358,26 @@
       const x = b[c];
       return `<section class="card set">
         <h3>${c === '€' ? 'ביורו' : c === '$' ? 'בדולרים' : 'בשקלים'}</h3>
-        <div class="bal-sum"><div><small>סך הכל משותף</small><b class="ltr">${h.esc(h.money(x.total, c))}</b></div></div>
+        <div class="bal-sum"><div><small>סך ההוצאות בחשבון</small><b class="ltr">${h.esc(h.money(x.total, c))}</b></div></div>
         <div class="bal-people">${h.people.map(p => { const n = x.net[p]; return `<div class="bal-row"><b>${h.esc(p)}</b><small>שילם ${h.esc(h.money(Math.round(x.paid[p] * 100) / 100, c))} · החלק שלו ${h.esc(h.money(Math.round(x.owes[p] * 100) / 100, c))}${x.personal[p] ? ` · אישי ${h.esc(h.money(x.personal[p], c))}` : ''}</small><span class="ltr ${n >= 0.5 ? 'pos' : n <= -0.5 ? 'neg' : ''}">${Math.abs(n) < 0.5 ? 'מאוזן' : (n > 0 ? '+' : '-') + h.money(Math.abs(Math.round(n * 100) / 100), c)}</span></div>`; }).join('')}</div>
       </section>`;
     }).join('');
     const rt = savedRate();
-    const foreign = ['€', '$'].filter(c => b[c].total || Object.values(b[c].net).some(v => Math.abs(v) >= 0.5) || Object.values(b[c].personal).some(Boolean));
-    const ils = ilsOn() && rt && foreign.length;
-    let shown = blocks, mineTxt = mine.text, mineTone = mine.tone;
-    if (ils) {
-      const x = combined(h, b, rt), c = '₪';
-      const me = h.me(), n = me ? x.net[me] : 0;
-      mineTxt = !me ? mine.text : Math.abs(n) < 0.5 ? 'אתה מאוזן. אף אחד לא חייב לך ואתה לא חייב לאף אחד' : n > 0 ? `מגיע לך ${h.money(Math.round(n), c)}` : `אתה חייב ${h.money(Math.round(-n), c)}`;
-      mineTone = !me || Math.abs(n) < 0.5 ? 'ok' : n > 0 ? 'get' : 'owe';
-      shown = `<section class="card set">
-        <h3>הכל בשקלים</h3>
-        <div class="bal-sum"><div><small>סך הכל משותף</small><b class="ltr">${h.esc(h.money(Math.round(x.total), c))}</b></div></div>
-        <div class="bal-people">${h.people.map(p => { const v = x.net[p]; return `<div class="bal-row"><b>${h.esc(p)}</b><small>שילם ${h.esc(h.money(Math.round(x.paid[p]), c))} · החלק שלו ${h.esc(h.money(Math.round(x.owes[p]), c))}${x.personal[p] ? ` · אישי ${h.esc(h.money(Math.round(x.personal[p]), c))}` : ''}</small><span class="ltr ${v >= 0.5 ? 'pos' : v <= -0.5 ? 'neg' : ''}">${Math.abs(v) < 0.5 ? 'מאוזן' : (v > 0 ? '+' : '-') + h.money(Math.round(Math.abs(v)), c)}</span></div>`; }).join('')}</div>
-      </section>`;
+    // כשיש שער, הכל מוצג בשקלים, והפירוט לפי מטבע מקופל למטה
+    let mineTxt = h.esc(mine.text), mineTone = mine.tone;
+    if (rt && any && h.me()) {
+      const x = personSums(h, rt)[h.me()], m = n => `<span class="ltr">${h.esc(h.money(n, '₪'))}</span>`;
+      const owe = x.owe.map(q => `ל${h.esc(q.to)} ${m(q.total)}`).join(' ועוד '), get = x.get.map(q => `מ${h.esc(q.from)} ${m(q.total)}`).join(' ועוד ');
+      mineTxt = !owe && !get ? 'אתה מאוזן. אף אחד לא חייב לך ואתה לא חייב לאף אחד'
+        : [owe && `אתה חייב ${m(x.sumOwe)}`, get && `מגיע לך ${m(x.sumGet)}`].filter(Boolean).join('<br>');
+      const sub = [owe, get].filter(Boolean).join(' · ');
+      if (sub) mineTxt += `</b><small>${sub}</small><b>`;
+      mineTone = !owe && !get ? 'ok' : x.net < 0 ? 'owe' : 'get';
     }
-    const conv = foreign.length ? `<div class="ils-bar">
-        <button class="btn ${ils ? 'btn--ghost' : 'btn--primary'}" data-ils="${ils ? '0' : '1'}">${ils ? 'חזרה לכל מטבע בנפרד' : 'לחשב הכל בשקלים'}</button>
-        ${ils ? `<small>לפי שער של ${foreign.map(c => c === '€' ? `${rt.rate.toFixed(3)} ₪ ליורו` : `${rt.usd.toFixed(3)} ₪ לדולר`).join(' ו-')}, נכון ל-${h.esc(ilsDay(rt.date))}</small>` : '<small>ממיר יורו ודולרים לשקלים לפי השער האחרון</small>'}
-      </div>` : '';
+    const shown = rt ? `${personsHtml(h, rt)}<details class="by-cur"><summary>כמה כל אחד שילם, לפי מטבע</summary>${blocks}</details>` : blocks;
     return `${h.top('חשבון', 'הכל מתחלק שווה בשווה')}
-      <section class="card mine mine--${mineTone}"><small>המצב שלך</small><b>${h.esc(mineTxt)}</b></section>
+      <section class="card mine mine--${mineTone}"><small>המצב שלך</small><b>${mineTxt}</b></section>
       ${any ? pairsHtml(h, rt) : ''}
-      ${conv}
       ${any ? shown : `<div class="empty" style="margin-top:14px"><b>עוד אין הוצאות</b>כל הוצאה שמישהו מוסיף נכנסת לחשבון, ופה רואים מי חייב למי.<div class="btn-row" style="justify-content:center"><a class="btn btn--primary" href="#/t/expenses/new">${h.icon('plus')}הוצאה ראשונה</a></div></div>`}
       ${tr.length ? `<section class="section"><div class="section__head"><h2>העברות שבוצעו</h2></div><div class="list">${tr.map(t => `<div class="item"><span class="item__av">${h.icon('check')}</span><span class="item__main"><b>${h.esc(t.from)} העביר ל${h.esc(t.to)}</b><small>${h.esc(h.relDay(t.created_at))}</small></span><span class="item__end"><span class="money ltr">${h.esc(h.money(t.amount, t.currency))}</span><button class="link-btn" data-unpay="${h.esc(t.id)}">ביטול</button></span></div>`).join('')}</div></section>` : ''}
       <p class="muted" style="margin-top:18px">"הועבר הכול" רושם את הסכום המדויק בכל מטבע, והחוב ביניכם נסגר. הוצאה שמסומנת "אישית" לא נכנסת לחלוקה.</p>
@@ -1266,14 +1271,6 @@
     if (paid) {
       paid.disabled = true;
       try { for (const s of JSON.parse(paid.dataset.paid)) await h0.save('transfers', { from: s.from, to: s.to, amount: s.amount, currency: s.currency }); h0.render(); h0.toast('נרשם שההעברה בוצעה'); } catch (err) { h0.toast(err.message || 'לא נשמר'); }
-      return;
-    }
-    const ilsBtn = e.target.closest('[data-ils]');
-    if (ilsBtn) {
-      if (ilsBtn.dataset.ils === '0') { localStorage.setItem(ILS_KEY, '0'); h0.render(); return; }
-      ilsBtn.disabled = true; ilsBtn.textContent = 'בודק את השער…';
-      try { const r = await fetchRate(); localStorage.setItem(ILS_KEY, '1'); h0.render(); h0.toast(`יורו = ${r.rate.toFixed(2)} ₪ · דולר = ${r.usd.toFixed(2)} ₪`); }
-      catch (err) { h0.toast(err.message); h0.render(); }
       return;
     }
     const tog = e.target.closest('[data-emo-toggle]');
