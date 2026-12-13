@@ -660,3 +660,7 @@ html, body { overscroll-behavior-x: none; }
 .slope__main small, .slope__end small { color: var(--muted); font-size: 14px; }
 .slope__main .slope__note { color: #C62A2F; font-weight: 700; }
 .slope__end { align-items: flex-end; white-space: nowrap; }
+.slope-sum { font-size: 17px; }
+.slope__st { margin-top: 4px; padding: 2px 10px; border-radius: 999px; font-style: normal; font-size: 13px; font-weight: 800; }
+.slope__st--on { color: #14603A; background: #D9F2E3; }
+.slope__st--off { color: #5B616E; background: var(--surface-2); }

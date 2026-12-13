@@ -568,23 +568,60 @@
     ] }
   ];
   const ALL_SLOPES = SLOPES.flatMap(a => a.list.map(s => ({ name: s[0], he: s[1], c: s[2], len: s[3], drop: s[4], note: s[5] || '', area: a.area })));
-  let slopeC = '';
-  const slopeRow = (h, s) => `<div class="slope"><span class="slope__dot slope__dot--${s.c}" role="img" aria-label="${SLOPE_C[s.c].c}"></span><span class="slope__main"><b dir="ltr">${h.esc(s.name)}</b><small>${h.esc(s.he)} · ${SLOPE_C[s.c].n}</small>${s.note ? `<small class="slope__note">${h.esc(s.note)}</small>` : ''}</span><span class="slope__end"><b>${s.len.toLocaleString('en-US')} מ׳</b><small>יורד ${s.drop} מ׳</small></span></div>`;
+  let slopeC = '', slopeOpen = false;
+  // פתוח או סגור: GitHub בודק את האתר הרשמי כל רבע שעה ושומר בענף live
+  const LIVE_URL = 'https://raw.githubusercontent.com/benir3111-lgtm/ski-tonale/live/slopes.json', LIVE_KEY = 'ski-slopes-live';
+  const AREA_IT = { 'פאסו טונלה': 'Passo Tonale', 'קרחון פרסנה': 'Ghiacciaio Presena', 'פונטה די לניו': 'Ponte di Legno', 'טמו': 'Temù' };
+  const slopeLive = () => { try { const d = JSON.parse(localStorage.getItem(LIVE_KEY)); return d && d.slopes && Date.now() - new Date(d.at) < 16 * 3600e3 ? d : null; } catch { return null; } };
+  const isOpen = (d, s) => { const v = d && d.slopes[`${AREA_IT[s.area]}|${s.name}`]; return v === 1 ? true : v === 0 ? false : null; };
+  let liveBusy = false, liveTry = 0;
+  async function slopeFetch() {
+    if (document.hidden || liveBusy || !location.hash.startsWith('#/x/slopes') || Date.now() - liveTry < 5 * 60e3) return;
+    liveBusy = true;
+    try {
+      const r = await fetch(`${LIVE_URL}?t=${Math.floor(Date.now() / 3e5)}`);
+      if (!r.ok) throw 0;
+      const d = await r.json();
+      if (!d.slopes || !d.at) throw 0;
+      localStorage.setItem(LIVE_KEY, JSON.stringify(d));
+      liveTry = Date.now();
+    } catch { liveTry = Date.now() - 4.5 * 60e3; /* אין קליטה, ננסה שוב עוד חצי דקה */ }
+    liveBusy = false;
+    slopePaint();
+  }
+  function slopePaint() {
+    const box = document.querySelector('[data-slopes]'), top = document.querySelector('[data-slope-live]');
+    if (box) box.innerHTML = slopesBody(h0);
+    if (top) top.innerHTML = slopeLiveHtml(h0);
+  }
+  function slopeLiveHtml(h) {
+    const d = slopeLive();
+    if (!d) return '<p class="muted">זה משתנה כל יום. האתר הרשמי באיטלקית: Aperto פתוח, Chiuso סגור.</p>';
+    const at = new Date(d.at), n = o => Object.values(o).filter(Boolean).length;
+    const day = isoDay(at) === isoDay(new Date()) ? 'היום' : 'אתמול';
+    return `<p class="slope-sum"><b>${n(d.slopes)}</b> מתוך ${Object.keys(d.slopes).length} מסלולים · <b>${n(d.lifts)}</b> מתוך ${Object.keys(d.lifts).length} מעליות</p><p class="muted">לפי האתר הרשמי, נבדק ${day} ב-${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}. מתעדכן לבד כל רבע שעה בערך, בשעות היום.</p>`;
+  }
+  window.addEventListener('hashchange', () => setTimeout(slopeFetch, 100));
+  document.addEventListener('visibilitychange', slopeFetch);
+  setInterval(slopeFetch, 30e3);
+  setTimeout(slopeFetch, 1500);
+  const slopeRow = (h, s, open = isOpen(slopeLive(), s)) => `<div class="slope"><span class="slope__dot slope__dot--${s.c}" role="img" aria-label="${SLOPE_C[s.c].c}"></span><span class="slope__main"><b dir="ltr">${h.esc(s.name)}</b><small>${h.esc(s.he)} · ${SLOPE_C[s.c].n}</small>${s.note ? `<small class="slope__note">${h.esc(s.note)}</small>` : ''}</span><span class="slope__end"><b>${s.len.toLocaleString('en-US')} מ׳</b><small>יורד ${s.drop} מ׳</small>${open === null ? '' : `<em class="slope__st slope__st--${open ? 'on' : 'off'}">${open ? 'פתוח' : 'סגור'}</em>`}</span></div>`;
   function slopesBody(h) {
+    const live = slopeLive(), only = slopeOpen && live;
     const count = c => ALL_SLOPES.filter(s => s.c === c).length;
-    return `<div class="pills slope-f">${[['', `הכל ${ALL_SLOPES.length}`], ...Object.keys(SLOPE_C).map(c => [c, `${SLOPE_C[c].many} ${count(c)}`])].map(([c, t]) => `<button class="chip-btn ${slopeC === c ? 'on' : ''}" data-slope="${c}" aria-pressed="${slopeC === c}">${c ? `<span class="slope__dot slope__dot--${c}"></span>` : ''}${t}</button>`).join('')}</div>
-      ${SLOPES.map(a => { const l = ALL_SLOPES.filter(s => s.area === a.area && (!slopeC || s.c === slopeC)); return l.length ? `<section class="section"><div class="section__head"><h2>${h.esc(a.area)}</h2><small class="muted">${l.length}</small></div><p class="muted slope-n">${h.esc(a.note)}</p><div class="card slope-l">${l.map(s => slopeRow(h, s)).join('')}</div></section>` : ''; }).join('')}`;
+    return `<div class="pills slope-f">${[['', `הכל ${ALL_SLOPES.length}`], ...Object.keys(SLOPE_C).map(c => [c, `${SLOPE_C[c].many} ${count(c)}`])].map(([c, t]) => `<button class="chip-btn ${slopeC === c ? 'on' : ''}" data-slope="${c}" aria-pressed="${slopeC === c}">${c ? `<span class="slope__dot slope__dot--${c}"></span>` : ''}${t}</button>`).join('')}${live ? `<button class="chip-btn ${only ? 'on' : ''}" data-slope-open aria-pressed="${Boolean(only)}">${h.icon('check')}רק פתוחים</button>` : ''}</div>
+      ${only && !ALL_SLOPES.some(s => (!slopeC || s.c === slopeC) && isOpen(live, s)) ? '<div class="empty"><b>אין כרגע מסלולים פתוחים כאלה</b>נסו צבע אחר.</div>' : ''}${SLOPES.map(a => { const l = ALL_SLOPES.filter(s => s.area === a.area && (!slopeC || s.c === slopeC) && (!only || isOpen(live, s))); return l.length ? `<section class="section"><div class="section__head"><h2>${h.esc(a.area)}</h2><small class="muted">${l.length}</small></div><p class="muted slope-n">${h.esc(a.note)}</p><div class="card slope-l">${l.map(s => slopeRow(h, s)).join('')}</div></section>` : ''; }).join('')}`;
   }
   L.view('slopes', (params, h) => `${h.top('מסלולי הסקי', `${ALL_SLOPES.length} מסלולים, סקי פס אחד`, '#/')}
-    <section class="card slope-live"><h3>מה פתוח עכשיו?</h3><p class="muted">זה משתנה כל יום. האתר הרשמי באיטלקית: Aperto פתוח, Chiuso סגור.</p>
-      <div class="btn-row"><a class="btn btn--primary" href="${SLOPES_LIVE}" target="_blank" rel="noopener">מסלולים פתוחים</a><a class="btn btn--ghost" href="${LIFTS_LIVE}" target="_blank" rel="noopener">מעליות פתוחות</a></div></section>
+    <section class="card slope-live"><h3>מה פתוח עכשיו?</h3><div data-slope-live>${slopeLiveHtml(h)}</div>
+      <div class="btn-row"><a class="btn btn--primary" href="${SLOPES_LIVE}" target="_blank" rel="noopener">המסלולים באתר הרשמי</a><a class="btn btn--ghost" href="${LIFTS_LIVE}" target="_blank" rel="noopener">המעליות באתר הרשמי</a></div></section>
     <section class="card slope-live"><h3>למי שמתחיל</h3><p>מהקל לקשה: <bdi>Tre Larici</bdi> או <bdi>Scoiattolo</bdi>, אחר כך <bdi>Presanella</bdi>, ואז <bdi>Valena</bdi> ו-<bdi>San Bartolomeo</bdi>. כשמרגישים בטוחים, <bdi>Valbiolo</bdi>.</p><p class="muted">ההמלצה לפי האורך והירידה בגובה. כדאי לשאול את המדריך לפני שעולים שלב.</p></section>
     <div data-slopes>${slopesBody(h)}</div>
     <p class="muted" style="margin-top:18px">הצבעים והאורכים מהאתר הרשמי, נכון ל-13.12.2026.</p>`);
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-slope]'); if (!b) return;
-    slopeC = b.dataset.slope;
-    const box = document.querySelector('[data-slopes]'); if (box) box.innerHTML = slopesBody(h0);
+    const b = e.target.closest('[data-slope], [data-slope-open]'); if (!b) return;
+    if (b.hasAttribute('data-slope-open')) slopeOpen = !slopeOpen; else slopeC = b.dataset.slope;
+    slopePaint();
   });
 
   // ---------- חיפוש בכל האפליקציה ----------
