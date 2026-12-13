@@ -245,6 +245,7 @@
       <div class="quick">
         <a class="chip-btn chip-btn--sos" href="#/x/sos">${h.icon('phone')}חירום</a>
         <a class="chip-btn" href="#/x/slopes">${h.icon('map')}מסלולים</a>
+        <a class="chip-btn" href="#/x/malchus">${h.icon('file')}דבר מלכות</a>
         <a class="chip-btn" href="#/t/expenses/new">${h.icon('plus')}הוצאה</a>
         <a class="chip-btn" href="#/t/memories/new">${h.icon('camera')}תמונה</a>
         <a class="chip-btn" href="#/t/gear/new">${h.icon('plus')}פריט לציוד</a>
@@ -576,7 +577,7 @@
   const isOpen = (d, s) => { const v = d && d.slopes[`${AREA_IT[s.area]}|${s.name}`]; return v === 1 ? true : v === 0 ? false : null; };
   let liveBusy = false, liveTry = 0;
   async function slopeFetch() {
-    if (document.hidden || liveBusy || !location.hash.startsWith('#/x/slopes') || Date.now() - liveTry < 5 * 60e3) return;
+    if (document.hidden || liveBusy || !location.hash.startsWith('#/x/slope') || Date.now() - liveTry < 5 * 60e3) return;
     liveBusy = true;
     try {
       const r = await fetch(`${LIVE_URL}?t=${Math.floor(Date.now() / 3e5)}`);
@@ -593,6 +594,7 @@
     const box = document.querySelector('[data-slopes]'), top = document.querySelector('[data-slope-live]');
     if (box) box.innerHTML = slopesBody(h0);
     if (top) top.innerHTML = slopeLiveHtml(h0);
+    slopeOnePaint();
   }
   function slopeLiveHtml(h) {
     const d = slopeLive();
@@ -605,7 +607,7 @@
   document.addEventListener('visibilitychange', slopeFetch);
   setInterval(slopeFetch, 30e3);
   setTimeout(slopeFetch, 1500);
-  const slopeRow = (h, s, open = isOpen(slopeLive(), s)) => `<div class="slope"><span class="slope__dot slope__dot--${s.c}" role="img" aria-label="${SLOPE_C[s.c].c}"></span><span class="slope__main"><b dir="ltr">${h.esc(s.name)}</b><small>${h.esc(s.he)} · ${SLOPE_C[s.c].n}</small>${s.note ? `<small class="slope__note">${h.esc(s.note)}</small>` : ''}</span><span class="slope__end"><b>${s.len.toLocaleString('en-US')} מ׳</b><small>יורד ${s.drop} מ׳</small>${open === null ? '' : `<em class="slope__st slope__st--${open ? 'on' : 'off'}">${open ? 'פתוח' : 'סגור'}</em>`}</span></div>`;
+  const slopeRow = (h, s, open = isOpen(slopeLive(), s)) => `<a class="slope" href="#/x/slope?n=${ALL_SLOPES.indexOf(s)}"><span class="slope__dot slope__dot--${s.c}" role="img" aria-label="${SLOPE_C[s.c].c}"></span><span class="slope__main"><b dir="ltr">${h.esc(s.name)}</b><small>${h.esc(s.he)} · ${SLOPE_C[s.c].n}</small>${s.note ? `<small class="slope__note">${h.esc(s.note)}</small>` : ''}</span><span class="slope__end"><b>${s.len.toLocaleString('en-US')} מ׳</b><small>יורד ${s.drop} מ׳</small>${open === null ? '' : `<em class="slope__st slope__st--${open ? 'on' : 'off'}">${open ? 'פתוח' : 'סגור'}</em>`}</span></a>`;
   function slopesBody(h) {
     const live = slopeLive(), only = slopeOpen && live;
     const count = c => ALL_SLOPES.filter(s => s.c === c).length;
@@ -614,8 +616,10 @@
   }
   L.view('slopes', (params, h) => `${h.top('מסלולי הסקי', `${ALL_SLOPES.length} מסלולים, סקי פס אחד`, '#/')}
     <section class="card slope-live"><h3>מה פתוח עכשיו?</h3><div data-slope-live>${slopeLiveHtml(h)}</div>
-      <div class="btn-row"><a class="btn btn--primary" href="${SLOPES_LIVE}" target="_blank" rel="noopener">המסלולים באתר הרשמי</a><a class="btn btn--ghost" href="${LIFTS_LIVE}" target="_blank" rel="noopener">המעליות באתר הרשמי</a></div></section>
+      <div class="btn-row"><a class="btn btn--ghost" href="${SLOPES_LIVE}" target="_blank" rel="noopener">המסלולים באתר הרשמי</a><a class="btn btn--ghost" href="${LIFTS_LIVE}" target="_blank" rel="noopener">המעליות באתר הרשמי</a></div></section>
     <section class="card slope-live"><h3>למי שמתחיל</h3><p>מהקל לקשה: <bdi>Tre Larici</bdi> או <bdi>Scoiattolo</bdi>, אחר כך <bdi>Presanella</bdi>, ואז <bdi>Valena</bdi> ו-<bdi>San Bartolomeo</bdi>. כשמרגישים בטוחים, <bdi>Valbiolo</bdi>.</p><p class="muted">ההמלצה לפי האורך והירידה בגובה. כדאי לשאול את המדריך לפני שעולים שלב.</p></section>
+    <a class="btn btn--primary slope-all" href="#/x/slope">${h.icon('map')}כל המסלולים על ההר</a>
+    <p class="muted slope-tip">לוחצים על מסלול כדי לראות אותו על ההר.</p>
     <div data-slopes>${slopesBody(h)}</div>
     <p class="muted" style="margin-top:18px">הצבעים והאורכים מהאתר הרשמי, נכון ל-13.12.2026.</p>`);
   document.addEventListener('click', e => {
@@ -623,6 +627,149 @@
     if (b.hasAttribute('data-slope-open')) slopeOpen = !slopeOpen; else slopeC = b.dataset.slope;
     slopePaint();
   });
+
+  // ---------- מסלול אחד על ההר, בתלת ממד ----------
+  // קווים: slopes-map.js (OpenStreetMap). צילום: Esri. גובה: Terrain Tiles. הרכיב: maplibre.js, נטען רק כשפותחים מפה
+  const PC = { b: '#2F9BEF', r: '#F0314F', k: '#15181F' };
+  const geo = s => (window.SLOPE_MAP && window.SLOPE_MAP.slopes[s.name]) || null;
+  const slopeAt = () => { const m = location.hash.match(/^#\/x\/slope\?n=(\d+)$/); return m ? ALL_SLOPES[+m[1]] || null : null; };
+  const onMapView = () => /^#\/x\/slope(\?|$)/.test(location.hash);
+  const loadOnce = {};
+  const loadJs = src => loadOnce[src] || (loadOnce[src] = new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => { delete loadOnce[src]; el.remove(); no(new Error('load')); }; document.head.append(el); }));
+  const loadMap = () => {
+    if (!document.querySelector('link[data-ml]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'maplibre.css'; l.dataset.ml = ''; document.head.append(l); }
+    return Promise.all([loadJs('slopes-map.js?v=1'), loadJs('maplibre.js')]);
+  };
+  let smap = null; // { key, el, map, raf }
+  function smapStop() { if (smap && smap.raf) { cancelAnimationFrame(smap.raf); smap.raf = 0; } const b = document.querySelector('[data-fly] span'); if (b) b.textContent = 'לרדת במסלול'; }
+  function smapClose() { if (!smap) return; smapStop(); if (smap.map) smap.map.remove(); smap.el.remove(); smap = null; }
+  const boundsOf = lines => { const b = [180, 90, -180, -90]; lines.flat().forEach(([x, y]) => { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }); return [[b[0], b[1]], [b[2], b[3]]]; };
+  const bearing = (a, b) => Math.atan2((b[0] - a[0]) * Math.cos(a[1] * Math.PI / 180), b[1] - a[1]) * 180 / Math.PI;
+  function smapView(s, ms) {
+    const g = s && geo(s), m = smap.map;
+    if (g) m.fitBounds(boundsOf(g.l), { padding: 46, pitch: 58, bearing: bearing(g.p[g.p.length - 1], g.p[0]), maxZoom: 15.6, duration: ms });
+    else m.fitBounds(boundsOf(Object.values(window.SLOPE_MAP.slopes).flatMap(x => x.l)), { padding: 24, pitch: 40, bearing: 0, duration: ms });
+  }
+  function smapMsg(text) { if (smap) smap.el.querySelector('.smap__msg').innerHTML = text; }
+  async function smapMount() {
+    const box = document.querySelector('[data-smap]');
+    if (!onMapView() || !box) { smapClose(); return; }
+    if (smap && smap.key === location.hash) { if (smap.el.parentNode !== box) { box.append(smap.el); if (smap.map) smap.map.resize(); } return; }
+    smapClose();
+    const s = slopeAt(), el = document.createElement('div'), key = location.hash;
+    el.className = 'smap__in'; el.innerHTML = '<div class="smap__map"></div><div class="smap__msg">טוען את ההר...</div>';
+    smap = { key, el, map: null, raf: 0 }; box.append(el);
+    try { await loadMap(); } catch { if (smap && smap.key === key) { smapMsg('<b>אין כרגע מספיק קליטה בשביל המפה</b><button class="btn btn--ghost btn--sm" data-smap-retry>לנסות שוב</button>'); smap.key = ''; } return; }
+    if (!smap || smap.key !== key) return;
+    slopeOnePaint();
+    const ml = window.maplibregl, D = window.SLOPE_MAP;
+    const feats = ALL_SLOPES.map((x, n) => ({ x, n })).filter(o => D.slopes[o.x.name]).map(o => ({ type: 'Feature', properties: { n: o.n, c: PC[o.x.c], on: s === o.x ? 1 : 0 }, geometry: { type: 'MultiLineString', coordinates: D.slopes[o.x.name].l } }));
+    const fc = features => ({ type: 'FeatureCollection', features });
+    const tiles = (t, o) => ({ type: 'raster', tiles: [t], tileSize: 256, ...o });
+    try {
+      smap.map = new ml.Map({
+        container: el.querySelector('.smap__map'), attributionControl: false, maxPitch: 78, center: [10.565, 46.26], zoom: 12, fadeDuration: 100,
+        style: { version: 8, sources: {
+          sat: tiles('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxzoom: 17, attribution: 'צילום: Esri, Maxar, Earthstar Geographics' }),
+          dem: { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 13, encoding: 'terrarium', attribution: 'גובה: Mapzen Terrain Tiles' },
+          slopes: { type: 'geojson', data: fc(feats), attribution: 'קווים: © OpenStreetMap contributors' },
+          lifts: { type: 'geojson', data: fc(D.lifts.map(l => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: l } }))) },
+          dot: { type: 'geojson', data: fc([]) }
+        }, layers: [
+          { id: 'bg', type: 'background', paint: { 'background-color': '#DCE6EE' } },
+          { id: 'sat', type: 'raster', source: 'sat' },
+          { id: 'lifts', type: 'line', source: 'lifts', paint: { 'line-color': '#FFFFFF', 'line-width': 1.6, 'line-dasharray': [3, 2], 'line-opacity': .8 } },
+          { id: 'rest', type: 'line', source: 'slopes', filter: ['==', ['get', 'on'], 0], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': s ? 2 : 4, 'line-opacity': s ? .55 : 1 } },
+          { id: 'halo', type: 'line', source: 'slopes', filter: ['==', ['get', 'on'], 1], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#FFFFFF', 'line-width': 11 } },
+          { id: 'one', type: 'line', source: 'slopes', filter: ['==', ['get', 'on'], 1], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': 6 } },
+          { id: 'dot', type: 'circle', source: 'dot', paint: { 'circle-radius': 9, 'circle-color': '#F9B915', 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 3 } }
+        ], terrain: { source: 'dem', exaggeration: 1.25 } }
+      });
+    } catch { smapMsg('<b>הטלפון הזה לא מצליח להציג מפה בתלת ממד</b>'); return; }
+    const m = smap.map;
+    m.addControl(new ml.AttributionControl({ compact: true }), 'bottom-left');
+    m.addControl(new ml.NavigationControl({ visualizePitch: true }), 'top-left');
+    m.addControl(new ml.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), 'top-left');
+    m.on('load', () => { if (!smap || smap.map !== m) return; smapMsg(''); smapView(s, 0); });
+    m.on('dragstart', e => { if (e.originalEvent) smapStop(); });
+    const g = s && geo(s);
+    if (g) [['למעלה', g.p[0]], ['למטה', g.p[g.p.length - 1]]].forEach(([t, at]) => { const d = document.createElement('div'); d.className = 'smap__pin'; d.textContent = t; new ml.Marker({ element: d, anchor: 'bottom', offset: [0, -8] }).setLngLat(at).addTo(m); });
+    m.on('click', e => {
+      const p = e.point, hit = m.queryRenderedFeatures([[p.x - 14, p.y - 14], [p.x + 14, p.y + 14]], { layers: ['rest'] })[0];
+      if (hit) location.hash = `#/x/slope?n=${hit.properties.n}`;
+    });
+  }
+  // יורדים לאורך הקו, מהר פי כמה מגלישה אמיתית
+  function smapFly() {
+    const s = slopeAt(), g = s && geo(s); if (!smap || !smap.map || !g) return;
+    if (smap.raf) { smapStop(); smap.map.getSource('dot').setData({ type: 'FeatureCollection', features: [] }); smapView(s, 900); return; }
+    const m = smap.map, k = Math.cos(46.25 * Math.PI / 180) * 111320, at = [0];
+    const dist = (a, b) => Math.hypot((a[0] - b[0]) * k, (a[1] - b[1]) * 111320);
+    for (let i = 1; i < g.p.length; i++) at.push(at[i - 1] + dist(g.p[i - 1], g.p[i]));
+    const total = at[at.length - 1], pos = d => { d = Math.max(0, Math.min(total, d)); let i = 1; while (i < at.length - 1 && at[i] < d) i++; const f = (d - at[i - 1]) / ((at[i] - at[i - 1]) || 1); return [0, 1].map(j => g.p[i - 1][j] + (g.p[i][j] - g.p[i - 1][j]) * f); };
+    const ms = Math.max(9000, Math.min(32000, total * 11)), look = Math.min(220, total / 3);
+    const turn = (a, b) => ((b - a + 540) % 360) - 180;
+    let br = bearing(pos(0), pos(look)), t0 = 0, last = 0, mine = smap;
+    const b = document.querySelector('[data-fly] span'); if (b) b.textContent = 'עצירה';
+    m.jumpTo({ center: pos(0), zoom: 15.7, pitch: 66, bearing: br });
+    const step = now => {
+      if (smap !== mine || !mine.raf) return;
+      if (!t0) t0 = last = now;
+      const f = Math.min(1, (now - t0) / ms), here = pos(f * total), want = bearing(pos(f * total - look / 3), pos(Math.min(total, f * total + look)));
+      br += turn(br, want) * Math.min(1, (now - last) / 900); last = now;
+      m.jumpTo({ center: here, zoom: 15.7, pitch: 66, bearing: br });
+      m.getSource('dot').setData({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: here } });
+      if (f < 1) mine.raf = requestAnimationFrame(step); else { smapStop(); setTimeout(() => { if (smap === mine && !mine.raf) { m.getSource('dot').setData({ type: 'FeatureCollection', features: [] }); smapView(s, 1800); } }, 900); }
+    };
+    mine.raf = requestAnimationFrame(step);
+  }
+  function slopeOneHtml(h, s) {
+    const open = isOpen(slopeLive(), s), g = geo(s);
+    const note = !window.SLOPE_MAP ? '' : !g ? (s.name === 'Serodine Gara' ? 'למסלול הזה אין קו משלו במפה הפתוחה. הוא באזור של Serodine I ו-Serodine II, שמופיעים במפה.' : 'המסלול הזה עוד לא מסומן במפה הפתוחה, ולכן לא ציירנו קו. במפה רואים את כל האזור.')
+      : g.two ? `במפה הפתוחה ${s.name.replace(/ I$/, '')} ו-${s.name.replace(/ I$/, '')} I מסומנים יחד, בלי להבדיל ביניהם.` : g.m < s.len * .6 ? 'במפה הפתוחה מסומן רק חלק מהמסלול.' : '';
+    return `<div class="slope-one"><span class="slope__dot slope__dot--${s.c}"></span><b>${SLOPE_C[s.c].n}</b><span>${s.len.toLocaleString('en-US')} מ׳</span><span>יורד ${s.drop} מ׳</span>${open === null ? '' : `<em class="slope__st slope__st--${open ? 'on' : 'off'}">${open ? 'פתוח' : 'סגור'}</em>`}</div>
+      ${s.note ? `<p class="slope-one__warn">${h.esc(s.note)}</p>` : ''}${note ? `<p class="muted">${h.esc(note)}</p>` : ''}
+      ${g ? `<button class="btn btn--primary slope-one__go" data-fly>${h.icon('video')}<span>${smap && smap.raf ? 'עצירה' : 'לרדת במסלול'}</span></button>` : ''}`;
+  }
+  function slopeOnePaint() { const b = document.querySelector('[data-slope-one]'), s = slopeAt(); if (b && s) b.innerHTML = slopeOneHtml(h0, s); }
+  L.view('slope', (params, h) => {
+    const s = slopeAt();
+    setTimeout(smapMount, 0);
+    return `${s ? h.top(s.name, `${s.he} · ${s.area}`, '#/x/slopes') : h.top('כל המסלולים על ההר', 'לוחצים על קו כדי לפתוח אותו', '#/x/slopes')}
+      <div class="smap" data-smap></div>
+      ${s ? `<section class="card slope-live" data-slope-one>${slopeOneHtml(h, s)}</section>` : '<p class="muted slope-key"><span class="slope__dot slope__dot--b"></span>קל<span class="slope__dot slope__dot--r"></span>בינוני<span class="slope__dot slope__dot--k"></span>קשה · קו לבן מקווקו: מעלית</p>'}
+      <p class="muted" style="margin-top:14px">שתי אצבעות מסובבות ומטות את ההר. הצילום מהקיץ, והקו מקורב. על ההר הולכים רק לפי השילוט.</p>`;
+  });
+  window.addEventListener('hashchange', () => { if (!onMapView()) smapClose(); });
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-fly]')) smapFly();
+    else if (e.target.closest('[data-smap-retry]')) { smapClose(); smapMount(); }
+  });
+
+  // ---------- דבר מלכות של שבוע הטיול ----------
+  // קישור לקובץ באתר הרשמי. מספרי העמודים מתוכן העניינים של החוברת
+  const DM = {
+    title: 'פרשת ויגש תשפ״ז', dates: '13 עד 19 בדצמבר', from: '2026-12-13',
+    pdf: 'https://dvarmalchus.com/Download/95D56F30-3D18-4382-B1EA-69B26AB1707F.pdf',
+    days: ['יום ראשון', 'יום שני', 'יום שלישי', 'יום רביעי', 'יום חמישי', 'יום שישי', 'שבת קודש'],
+    daily: [['חומש יומי', [52, 54, 56, 60, 62, 64, 67]], ['תניא יומי', [73, 74, 77, 79, 80, 82, 83]], ['היום יום', [86, 86, 87, 87, 87, 87, 88]], ['רמב״ם, שלושה פרקים', [93, 101, 105, 112, 118, 124, 131]], ['רמב״ם, פרק אחד', [139, 141, 143, 146, 150, 154, 156]], ['ספר המצוות', [158, 158, 159, 159, 160, 160, 161]]],
+    more: [['סדר הנחת תפילין', 2], ['מזמורי תהלים', 3], ['מאמרים', 5], ['התוועדויות', 13], ['לקוטי שיחות', 38], ['לוח זמנים', 238], ['הדלקת נרות לשבת', 239]]
+  };
+  let dmDay = null;
+  const dmToday = () => Math.round((new Date(isoDay(new Date())) - new Date(DM.from)) / 864e5);
+  const dmRow = (h, t, p) => `<a class="item" href="${DM.pdf}#page=${p}" target="_blank" rel="noopener"><span class="item__av">${h.icon('file')}</span><span class="item__main"><b>${h.esc(t)}</b></span><span class="item__end"><b>עמוד ${p}</b></span></a>`;
+  function dmBody(h) {
+    const t = dmToday(), d = dmDay ?? (t >= 0 && t < 7 ? t : 0);
+    return `<div class="pills slope-f">${DM.days.map((n, i) => `<button class="chip-btn ${i === d ? 'on' : ''}" data-dm="${i}" aria-pressed="${i === d}">${n.replace('יום ', '').replace(' קודש', '')}${i === t ? ' · היום' : ''}</button>`).join('')}</div>
+      <section class="section"><div class="section__head"><h2>השיעורים של ${DM.days[d]}</h2></div><div class="list">${DM.daily.map(([n, p]) => dmRow(h, n, p[d])).join('')}</div></section>`;
+  }
+  L.view('malchus', (params, h) => `${h.top('דבר מלכות', `${DM.title}, ${DM.dates}`, '#/')}
+    <section class="card slope-live"><h3>החוברת של שבוע הטיול</h3><p>נפתחת מהאתר הרשמי. כדאי לשמור אותה בטלפון עכשיו, כדי שתהיה גם בלי קליטה.</p>
+      <div class="btn-row"><a class="btn btn--primary" href="${DM.pdf}" target="_blank" rel="noopener">${h.icon('file')}פתיחת החוברת</a><a class="btn btn--ghost" href="${DM.pdf}#page=240" target="_blank" rel="noopener">תפילת הדרך · עמוד 240</a></div></section>
+    <div data-dm-box>${dmBody(h)}</div>
+    <section class="section"><div class="section__head"><h2>עוד בחוברת</h2></div><div class="list">${DM.more.map(([n, p]) => dmRow(h, n, p)).join('')}</div></section>
+    <p class="muted" style="margin-top:14px">בחלק מהטלפונים החוברת נפתחת בעמוד הראשון. אז גוללים לעמוד שכתוב כאן. יש גם אפליקציה רשמית: <a href="https://play.google.com/store/apps/details?id=com.dvarmalchus.app" target="_blank" rel="noopener">לאנדרואיד</a> או <a href="https://apps.apple.com/il/app/id1098319920" target="_blank" rel="noopener">לאייפון</a>.</p>`);
+  document.addEventListener('click', e => { const b = e.target.closest('[data-dm]'); if (!b) return; dmDay = +b.dataset.dm; const x = document.querySelector('[data-dm-box]'); if (x) x.innerHTML = dmBody(h0); });
 
   // ---------- חיפוש בכל האפליקציה ----------
   let gq = '';
@@ -646,6 +793,7 @@
     const anyHit = text => { const t = norm(text); return words.some(w => t.includes(w)); };
     const sosHits = SOS.filter(s => hit(`חירום טלפון ${s.name} ${s.note} ${s.find || ''}`));
     if (sosHits.length) groups.push(`<section class="section"><div class="section__head"><h2>חירום</h2><a href="#/x/sos">למסך החירום</a></div><div class="list">${sosHits.map(s => sosRow(h, s)).join('')}</div></section>`);
+    if (hit('דבר מלכות חוברת פרשת ויגש חומש תניא רמבם היום יום תפילת הדרך תפילין תהלים לימוד יהדות')) groups.push(`<section class="section"><div class="section__head"><h2>דבר מלכות</h2></div><div class="list"><a class="item" href="#/x/malchus"><span class="item__av">${h.icon('file')}</span><span class="item__main"><b>דבר מלכות</b><small>${h.esc(DM.title)}</small></span></a></div></section>`);
     const slopeHits = ALL_SLOPES.filter(s => hit(`מסלול סקי ${s.name} ${s.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '')} ${s.he} ${SLOPE_C[s.c].n} ${SLOPE_C[s.c].c} ${s.area}`));
     if (slopeHits.length) groups.push(`<section class="section"><div class="section__head"><h2>מסלולי סקי</h2><a href="#/x/slopes">לכל המסלולים</a></div><div class="gs-where">${h.icon('map')}<span>נמצא ב: <b>בית ‹ מסלולים</b></span></div><div class="card slope-l">${slopeHits.slice(0, 12).map(s => slopeRow(h, s)).join('')}</div></section>`);
     for (const id of ['docs', 'phones', 'tasks', 'expenses', 'gear', 'memories']) {

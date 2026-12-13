@@ -1,32 +1,38 @@
-# בודק כל רבע שעה, רק בימי הטיול (13 עד 17 בדצמבר), אילו מסלולים ומעליות פתוחים, ושומר בענף live
+# בודק כל רבע שעה, רק בימי הטיול (13 עד 17 בדצמבר), אילו מסלולים ומעליות פתוחים, ושומר בענף live.
+# התזמון של GitHub מאחר, ולכן כל ריצה נשארת ובודקת שוב ושוב. ריצה חדשה יוצאת מיד אם כבר יש אחת פעילה.
 name: slopes
 on:
   schedule:
-    - cron: '7,22,37,52 5-16 13-17 12 *'
+    - cron: '7,37 4-16 13-17 12 *'
   workflow_dispatch:
 permissions:
   contents: write
-concurrency:
-  group: slopes
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 350
     steps:
       - name: fetch and save
         env:
           TOKEN: ${{ github.token }}
         run: |
-          mkdir out && cd out
-          curl -sSf --retry 3 --max-time 30 "https://www.pontedilegnotonale.com/api/live-overview/stats?pageId=2069" -o ../raw.json
-          node -e '
-            const j = JSON.parse(require("fs").readFileSync("../raw.json", "utf8"));
-            const pick = k => Object.fromEntries(j[k].locations.flatMap(l => l.items.map(i => [l.name + "|" + i.name, i.isOpen ? 1 : 0])));
-            const o = { at: new Date().toISOString(), slopes: pick("piste"), lifts: pick("impianti") };
-            if (Object.keys(o.slopes).length < 20 || Object.keys(o.lifts).length < 10) throw new Error("unexpected data");
-            require("fs").writeFileSync("slopes.json", JSON.stringify(o));
-          '
-          git init -q -b live
-          git add slopes.json
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "live slopes"
-          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" live
+          cat > pick.js <<'JS'
+          const fs = require("fs"), j = JSON.parse(fs.readFileSync("raw.json", "utf8"));
+          const pick = k => Object.fromEntries(j[k].locations.flatMap(l => l.items.map(i => [l.name + "|" + i.name, i.isOpen ? 1 : 0])));
+          const o = { at: new Date().toISOString(), slopes: pick("piste"), lifts: pick("impianti") };
+          if (Object.keys(o.slopes).length < 20 || Object.keys(o.lifts).length < 10) throw new Error("unexpected data");
+          fs.mkdirSync("out", { recursive: true });
+          fs.writeFileSync("out/slopes.json", JSON.stringify(o));
+          JS
+          LAST=$(curl -s "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/live/slopes.json?t=$(date +%s)" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(Math.floor(new Date(JSON.parse(s).at)/1000))}catch{console.log(0)}})')
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ $(( $(date +%s) - LAST )) -lt 1260 ]; then echo "another run is active"; exit 0; fi
+          one() {
+            curl -sSf --retry 3 --max-time 30 "https://www.pontedilegnotonale.com/api/live-overview/stats?pageId=2069" -o raw.json || return 1
+            node pick.js || return 1
+            (cd out && rm -rf .git && git init -q -b live && git add slopes.json \
+              && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "live slopes" \
+              && git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" live)
+          }
+          one
+          END=$(( $(date +%s) + 340 * 60 ))
+          while [ $(( $(date +%s) + 900 )) -lt $END ] && [ "$(date -u +%-H)" -lt 17 ]; do sleep 900; one || echo "missed one check"; done
