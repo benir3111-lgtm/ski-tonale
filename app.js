@@ -148,9 +148,14 @@
     }
   };
 
+  // הוצאה אישית: רק מי שרשם אותה ומי ששילם רואים אותה. מסוננת כבר בטעינה, אז היא לא מגיעה לאף מסך, חיפוש או ייצוא
+  const PERSONAL = 'הוצאה אישית';
+  const hiddenFromMe = (tableId, r) => tableId === 'expenses' && r.split === PERSONAL && !(me() && (r.payer === me() || r.owner === me()));
+
   const api = {
     async save(tableId, row) {
       const now = new Date().toISOString();
+      if (tableId === 'expenses' && row.split === PERSONAL && !row.owner && me()) row = { ...row, owner: me() };
       const list = DB.rows[tableId] || (DB.rows[tableId] = []);
       const existing = list.find(r => r.id === row.id);
       const clean = { ...row, updated_at: now };
@@ -620,7 +625,7 @@
     if (!el) return;
     const d = el.dataset;
     if (d.filter !== undefined) { ui.filter[d.filter] = d.v; render(); return; }
-    if (d.me) { lsSet(ME_STORE, d.me); render(); toast(`שלום ${d.me}`); window.dispatchEvent(new Event('trip:me')); return; }
+    if (d.me) { lsSet(ME_STORE, d.me); if (LIVE) { try { await loadLive(false); } catch { DB.rows.expenses = (DB.rows.expenses || []).filter(r => !hiddenFromMe('expenses', r)); } } render(); toast(`שלום ${d.me}`); window.dispatchEvent(new Event('trip:me')); return; }
     if (d.bulk) {
       e.preventDefault(); e.stopPropagation();
       const t = T(d.bulk); const sf = statusField(t); const gf = F(t, t.group);
@@ -778,6 +783,7 @@
     let settings = null;
     for (const r of recs) {
       if (r.tbl === '_settings') { settings = r.data || {}; continue; }
+      if (hiddenFromMe(r.tbl, r.data || {})) continue;
       (rows[r.tbl] || (rows[r.tbl] = [])).push({ ...r.data, id: r.id, created_at: r.created_at, updated_at: r.updated_at });
     }
     DB.rows = rows;

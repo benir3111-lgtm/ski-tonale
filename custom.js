@@ -78,7 +78,7 @@
   function splitHtml(e, opts = {}) {
     const P = h0.people;
     const c = e.currency || '€';
-    if (e.split === 'הוצאה אישית') return `<p class="muted">הוצאה אישית של ${h0.esc(e.payer || '')}. לא מתחלקת.</p>`;
+    if (e.split === 'הוצאה אישית') return `<p class="muted">הוצאה אישית של ${h0.esc(e.payer || '')}. לא מתחלקת, ולא מופיעה אצל האחרים.</p>`;
     const sh = shares(e, P);
     const its = sh.items;
     const sum = its.reduce((x, i) => x + i.price, 0);

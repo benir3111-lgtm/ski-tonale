@@ -77,7 +77,10 @@
       const strip = o => { const { updated_at, created_at, _sample, ...rest } = o || {}; return JSON.stringify(Object.keys(rest).sort().map(k => [k, rest[k] ?? ''])); };
       if (strip(e.old) === strip(e.row)) return; // נשמר בלי שינוי אמיתי
     }
-    const m = describe(e);
+    // הוצאה אישית לא נשלחת לאף אחד. כשהיא הופכת למשותפת היא נחשבת הוצאה חדשה
+    const personal = r => Boolean(r) && r.split === 'הוצאה אישית';
+    if (e.table === 'expenses' && personal(e.row)) return;
+    const m = describe(e.table === 'expenses' && e.op === 'edit' && personal(e.old) ? { ...e, op: 'add', old: null } : e);
     if (!m) return;
     if (m.chat) { const { chat, ...msg } = m; post({ by: h.me(), ...msg }).catch(() => {}); return; }
     queue.push(m);
