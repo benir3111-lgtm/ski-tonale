@@ -304,7 +304,8 @@
     for (const t of h.rows.transfers || []) if (P.includes(t.from) && P.includes(t.to)) add(t.from, t.to, -(+t.amount || 0) * k(t.currency || '€'), 'העברה');
     // חוב במעגל (א חייב לב, ב חייב לג, ג חייב לא) מתקזז, אחרת אחרי שסגרו הכל עדיין יופיעו חובות
     const get = (f, t) => { const x = list.find(q => (q.a === f && q.b === t) || (q.a === t && q.b === f)); return x.a === f ? x.v : -x.v; };
-    if (P.length === 3) for (const [x, y, z] of [P, [...P].reverse()]) {
+    // עד ההעברה הראשונה מציגים את החובות כמו שהם
+    if (P.length === 3 && (h.rows.transfers || []).length) for (const [x, y, z] of [P, [...P].reverse()]) {
       const m = Math.min(get(x, y), get(y, z), get(z, x));
       if (m > 0.005) for (const [f, t] of [[x, y], [y, z], [z, x]]) add(f, t, -m, 'קיזוז בין שלושתכם');
     }
