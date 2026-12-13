@@ -92,6 +92,8 @@
 
   // ---------- הפעלה וכיבוי במכשיר ----------
   const subs = () => h.rows[SUBS] || [];
+  // מזהה קבוע לכל מכשיר, כדי שאותו טלפון לא יירשם פעמיים ויקבל כל התראה כמה פעמים
+  const subId = ep => 'push-' + String(ep).replace(/[^A-Za-z0-9]/g, '').slice(-48);
   async function currentSub() {
     if (!supported) return null;
     const reg = await navigator.serviceWorker.ready;
@@ -107,7 +109,7 @@
     const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID_PUBLIC) }));
     const j = sub.toJSON();
     const old = subs().find(r => r.endpoint === j.endpoint);
-    await h.save(SUBS, { ...(old || {}), endpoint: j.endpoint, keys: j.keys, who: h.me(), device: device() });
+    await h.save(SUBS, { ...(old || { id: subId(j.endpoint) }), endpoint: j.endpoint, keys: j.keys, who: h.me(), device: device() });
     h.toast('ההתראות הופעלו');
     test(true);
   }
@@ -195,7 +197,7 @@
       const reg = await navigator.serviceWorker.ready;
       const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID_PUBLIC) }));
       const j = sub.toJSON();
-      if (!subs().some(r => r.endpoint === j.endpoint)) await h.save(SUBS, { endpoint: j.endpoint, keys: j.keys, who: h.me(), device: device() });
+      if (!subs().some(r => r.endpoint === j.endpoint)) await h.save(SUBS, { id: subId(j.endpoint), endpoint, keys: j.keys, who: h.me(), device: device() });
     } catch { /* ריק */ }
   }, 4000);
 

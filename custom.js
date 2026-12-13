@@ -817,9 +817,33 @@
       ${ZM_P.map(([t, , rows]) => `<section class="section"><div class="section__head"><h2>${t}</h2></div><div class="card slope-l">${rows.filter(([k]) => z[k]).map(([k, n]) => `<div class="zm ${next && next[0] === k ? 'zm--next' : d === today && key(k) <= now.hm ? 'zm--past' : ''}"><span>${k === 'shma' && way === 'r' ? 'סוף קריאת שמע, הגר״א' : n.replace(', החל מ-', ', החל מהשעה')}</span><b class="ltr">${z[k][d]}</b></div>`).join('')}</div></section>`).join('')}
       <section class="section"><div class="section__head"><h2>לפי איזה מנהג?</h2></div><div class="pills">${pill(way === 'r', 'data-zm-way="r"', 'הזמן המקובל')}${pill(way === 'c', 'data-zm-way="c"', 'מנהג חב״ד')}</div></section>`;
   }
+  // תזכורת: הענן שולח חצי שעה לפני סוף קריאת שמע ולפני השקיעה (שורות zman- בטבלת המשימות). כל אחד בוחר לעצמו
+  const zmPref = () => (h0.rows.zman_pref || []).find(r => r.who === h0.me());
+  const zmOn = () => Boolean((zmPref() || {}).on);
+  let zmSaid = '';
+  async function zmTell() {
+    if (!('caches' in window) || !h0.me() || !(h0.rows.tasks || []).length) return;
+    const v = zmOn() ? 'on' : 'off'; if (v === zmSaid) return;
+    try { await (await caches.open('ski-pref')).put('zman', new Response(v)); zmSaid = v; } catch { /* ריק */ }
+  }
+  setInterval(zmTell, 5000); setTimeout(zmTell, 1500);
+  function zmRemind(h) {
+    const ok = 'Notification' in window && Notification.permission === 'granted';
+    return `<h3>תזכורת בטלפון</h3><p>חצי שעה לפני סוף קריאת שמע, וחצי שעה לפני השקיעה. מגיעה גם כשהאפליקציה סגורה.</p><p class="muted">${zmOn() ? '<b class="zm-on">פועלת אצלך.</b>' : 'כבויה אצלך.'} רק מי שמפעיל מקבל אותה. לפי פאסו טונלה, משני עד חמישי.${zmOn() && !ok ? ' בטלפון הזה ההתראות עוד כבויות. מפעילים אותן בהגדרות.' : ''}</p>
+      <div class="btn-row"><button class="btn ${zmOn() ? 'btn--ghost' : 'btn--primary'}" data-zm-remind>${zmOn() ? 'כיבוי התזכורת' : 'הפעלת התזכורת'}</button>${zmOn() && !ok ? '<a class="btn btn--primary" href="#/settings">להגדרות</a>' : ''}</div>`;
+  }
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-zm-remind]'); if (!b) return;
+    const was = zmOn(); b.disabled = true;
+    try { await h0.save('zman_pref', { ...(zmPref() || { id: `zman-pref-${h0.people.indexOf(h0.me())}`, who: h0.me() }), on: !was }); await zmTell(); h0.toast(was ? 'התזכורת כובתה' : 'התזכורת הופעלה'); } catch (er) { h0.toast(er.message || 'משהו לא הצליח'); }
+    const x = document.querySelector('[data-zm-rem]'); if (x) x.innerHTML = zmRemind(h0);
+  });
+  const zmFix = () => { if (location.hash.startsWith('#/t/tasks/zman-')) location.replace('#/x/zmanim'); };
+  window.addEventListener('hashchange', zmFix); zmFix();
   const zmPaint = () => { const x = document.querySelector('[data-zm]'); if (x) x.innerHTML = zmBody(h0); };
   L.view('zmanim', (params, h) => `${h.top('זמני התפילות', 'לכל ימי הטיול, גם בלי קליטה', '#/')}
     <div data-zm>${zmBody(h)}</div>
+    <section class="card slope-live" data-zm-rem>${zmRemind(h)}</section>
     <div class="btn-row"><a class="btn btn--ghost" href="#/x/malchus">${h.icon('file')}דבר מלכות</a></div>
     <p class="muted" style="margin-top:14px">הזמנים מחושבים, לפי אופק ישר בלי ההרים. כדאי להשאיר כמה דקות רזרבה, ובשאלה הלכתית לשאול רב. מקור: <a href="https://www.hebcal.com/zmanim" target="_blank" rel="noopener">Hebcal</a>.</p>`);
   setInterval(zmPaint, 60e3);

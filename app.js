@@ -784,6 +784,7 @@
     for (const r of recs) {
       if (r.tbl === '_settings') { settings = r.data || {}; continue; }
       if (hiddenFromMe(r.tbl, r.data || {})) continue;
+      if (r.tbl === 'tasks' && String(r.id).startsWith('zman-')) continue; // תזכורות תפילה: שורות שהענן קורא, לא משימות של הטיול
       (rows[r.tbl] || (rows[r.tbl] = [])).push({ ...r.data, id: r.id, created_at: r.created_at, updated_at: r.updated_at });
     }
     DB.rows = rows;
