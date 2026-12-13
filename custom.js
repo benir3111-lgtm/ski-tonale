@@ -78,18 +78,18 @@
   function splitHtml(e, opts = {}) {
     const P = h0.people;
     const c = e.currency || '€';
-    if (e.split === 'הוצאה אישית') return `<p class="muted">הוצאה אישית של ${h0.esc(e.payer || '')}. לא מתחלקת, ולא מופיעה אצל האחרים.</p>`;
+    if (e.split === 'הוצאה אישית') return `<p class="muted">הוצאה אישית של ${h0.esc(e.payer || '')}. לא מתחלקת, ולא נכנסת לחשבון.</p>${h0.me() && e.payer && e.payer !== h0.me() ? `<p class="bd-diff"><b>${h0.esc(e.payer)} שילם עליך?</b> בחרו "רק על ${h0.esc(h0.me())}", וזה ייכנס לחשבון כחוב שלך.</p>` : ''}`;
     const sh = shares(e, P);
     const its = sh.items;
     const sum = its.reduce((x, i) => x + i.price, 0);
     const a = +e.amount || 0;
     const rows = its.length ? `<div class="bd-list">${its.map(i => `<div class="bd-row"><span>${h0.esc(i.name)}</span>${i.who.length ? `<em class="bd-who">${h0.esc(whoText(i.who))}</em>` : ''}<b class="ltr">${h0.esc(fmt(i.price, c))}</b></div>`).join('')}</div>` : '';
     const diff = its.length && a ? Math.round((a - sum) * 100) / 100 : 0;
-    const diffNote = diff && Math.abs(diff) >= 0.01 ? `<p class="muted bd-diff">${diff > 0 ? `${fmt(diff, c)} מהסכום לא מופיעים בפירוט, והם מתחלקים בין כולם.` : `הפירוט גבוה מהסכום ב-${fmt(-diff, c)}. כדאי לבדוק.`}</p>` : '';
+    const diffNote = diff && Math.abs(diff) >= 0.01 ? `<p class="muted bd-diff">${diff > 0 ? `${fmt(diff, c)} מהסכום לא מופיעים בפירוט, והם ${sh.group.length === 1 ? `על ${sh.group[0]}` : `מתחלקים בין ${sh.group.length < P.length ? whoText(sh.group) : 'כולם'}`}.` : `הפירוט גבוה מהסכום ב-${fmt(-diff, c)}. כדאי לבדוק.`}</p>` : '';
     const per = P.map(p => `<div class="bd-p ${p === e.payer ? 'payer' : ''}"><small>${h0.esc(p)}</small><b class="ltr">${h0.esc(fmt(sh.out[p], c))}</b>${p === e.payer ? '<small>שילם</small>' : (sh.out[p] < 0.005 ? '<small>לא משתתף</small>' : (a ? `<small>מעביר ל${h0.esc(e.payer || '')}</small>` : ''))}</div>`).join('');
     return `${opts.title ? `<h3>${opts.title}</h3>` : ''}${rows}
       ${its.length ? `<div class="bd-total"><span>${its.length} שורות בפירוט</span><b class="ltr">${h0.esc(fmt(sum, c))}</b></div>` : ''}${diffNote}
-      ${a && sh.group.length < P.length ? `<p class="muted bd-diff">מתחלק בין ${h0.esc(whoText(sh.group))}.</p>` : ''}
+      ${a && sh.group.length < P.length ? `<p class="muted bd-diff">${sh.group.length === 1 ? 'רק על' : 'מתחלק בין'} ${h0.esc(whoText(sh.group))}.</p>` : ''}
       ${a ? `<div class="bd-per">${per}</div>` : ''}`;
   }
   function formValues(form) {
