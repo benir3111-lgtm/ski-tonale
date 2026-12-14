@@ -1032,6 +1032,7 @@
       </section>
       <label class="upload-many card">${h.icon('image')}<span><b>העלאת תמונות וסרטונים</b><small>בוחרים מהגלריה כמה שרוצים בבת אחת. הם מסתדרים לבד לפי יום הצילום. סרטון: עד 50MB.</small></span><input type="file" accept="image/*,video/*" multiple data-many hidden></label>
       <div class="pick-row pick-row--big"><label class="btn btn--ghost">${h.icon('camera')}צילום תמונה<input type="file" accept="image/*" capture="environment" data-many hidden></label><label class="btn btn--ghost">${h.icon('video')}צילום סרטון<input type="file" accept="video/*" capture="environment" data-many hidden></label></div>
+      <section class="card guest-card"><b>קישור לאורחים</b><p>המשפחה והחברים רואים רק את התמונות והסרטונים מכאן. בלי הוצאות, מסמכים או צ'אט.</p><div class="btn-row"><button class="btn btn--primary" data-guest="share">${h.icon('plus')}שליחה לקבוצה</button><button class="btn btn--ghost" data-guest="copy">העתקה</button><button class="btn btn--ghost" data-guest="open">הצצה</button></div></section>
       ${media.length ? `<p class="album-who">${counts.map(([p, n]) => `<span><b>${h.esc(p)}</b> ${n}</span>`).join('')}</p>` : ''}
       ${list.map(chapterHtml).join('')}
       <p class="muted album-note">רק תמונות וסרטונים מהטיול. קבלות וחשבוניות מצרפים להוצאה, לא לכאן.</p>`;

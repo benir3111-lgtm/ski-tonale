@@ -723,3 +723,7 @@ a.slope { color: inherit; text-decoration: none; }
 .person li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
 .person__end { font-weight: 800; border-top: 1px dashed var(--line); margin-top: 4px; }
 .by-cur > summary { cursor: pointer; padding: 16px 4px; text-decoration: underline; color: var(--muted); }
+.guest-card { margin-top: 14px; padding: 18px; }
+.guest-card b { font-family: var(--font-head); font-size: 20px; }
+.guest-card p { margin: 4px 0 12px; color: var(--muted); }
+.guest-card .btn-row { margin: 0; flex-wrap: wrap; }

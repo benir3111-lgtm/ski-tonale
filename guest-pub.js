@@ -1,0 +1,87 @@
+// דף האורחים: האפליקציה של אחד מחברי הטיול מפרסמת לאורחים רשימה של התמונות והסרטונים בלבד.
+// הקישור לאורחים לא מכיל את הקוד הסודי. אין בו הוצאות, מסמכים, טלפונים או צ'אט, ואי אפשר לערוך דרכו.
+(() => {
+  const C = window.APP_CONFIG, h = window.LazyApp && window.LazyApp.helpers;
+  if (!C || !C.supabaseUrl || !h) return;
+  const BASE = C.supabaseUrl + '/storage/v1/object/', H = { apikey: C.supabaseKey, Authorization: 'Bearer ' + C.supabaseKey };
+  const sha = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  let ids = null;
+  const keys = async () => ids || (ids = { trip: (await sha(h.secret)).slice(0, 32), gid: (await sha(h.secret + '|guest|1')).slice(0, 20) });
+  const link = async () => { const k = await keys(); return new URL('guest.html', location.href.split('#')[0].split('?')[0]).href + '#' + k.trip + k.gid; };
+  const pub = p => `${BASE}public/ski-trip/${p}`;
+  const put = (p, body, type) => fetch(`${BASE}ski-trip/${p}`, { method: 'POST', headers: { ...H, 'Content-Type': type, 'cache-control': 'max-age=31536000' }, body });
+  const exists = async p => { const r = await fetch(pub(p) + '?x=' + Date.now(), { method: 'HEAD', cache: 'no-store' }); if (r.status >= 500) throw new Error('cloud'); return r.ok; };
+  async function last(dir, from) {
+    let lo = from; // lo קיים (או 0)
+    if (lo && !await exists(`${dir}/${lo}.json`)) lo = 0;
+    let step = 1; while (await exists(`${dir}/${lo + step}.json`)) { lo += step; step *= 2; }
+    for (let hi = lo + step; hi - lo > 1;) { const m = (lo + hi) >> 1; if (await exists(`${dir}/${m}.json`)) lo = m; else hi = m; }
+    return lo;
+  }
+  // תמונה קטנה, כדי שהדף ייפתח לאורחים מהר ולא יבזבז גלישה
+  async function thumb(dir, media) {
+    const name = `${dir}/t-${media.split('/').pop().replace(/\.\w+$/, '')}.jpg`;
+    if (await exists(name)) return true;
+    const vid = /\.(mp4|mov|webm|m4v|3gp)$/i.test(media);
+    const el = vid ? document.createElement('video') : new Image();
+    el.crossOrigin = 'anonymous';
+    await new Promise((ok, no) => {
+      const t = setTimeout(() => no(new Error('slow')), 25000), fin = () => { clearTimeout(t); ok(); };
+      el.onerror = () => { clearTimeout(t); no(new Error('media')); };
+      if (vid) { el.muted = true; el.playsInline = true; el.preload = 'auto'; el.onloadeddata = () => { el.currentTime = Math.min(2, (el.duration || 1) / 3); }; el.onseeked = fin; } else el.onload = fin;
+      el.src = media + (vid ? '' : '?t=1');
+    });
+    const w = el.videoWidth || el.naturalWidth, hh = el.videoHeight || el.naturalHeight, k = Math.min(1, 560 / Math.min(w, hh));
+    const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(hh * k); c.getContext('2d').drawImage(el, 0, 0, c.width, c.height);
+    const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .78));
+    if (vid) { el.removeAttribute('src'); el.load(); }
+    return b ? (await put(name, b, 'image/jpeg')).ok : false;
+  }
+  const plain = list => JSON.stringify(list.map(({ t, ...r }) => r));
+  let busy = false, again = false, timer = 0;
+  async function publish() {
+    if (!h.secret || navigator.onLine === false || window.tripUploading) return;
+    if (busy) { again = true; return; }
+    busy = true;
+    try {
+      const { trip, gid } = await keys(), dir = `${trip}/g-${gid}`, LS = 'ski-guest-n';
+      // תמיד רשימה טרייה מהענן, כדי שטלפון שהתעורר לא יפרסם מצב ישן
+      const res = await fetch(C.supabaseUrl + '/rest/v1/rpc/ski_list', { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ secret: h.secret }) });
+      if (!res.ok) return;
+      const recs = await res.json();
+      const receipts = new Set(recs.filter(r => r.tbl === 'expenses').map(r => r.data.receipt).filter(Boolean));
+      const own = `${BASE}public/ski-trip/${trip}/`;
+      const list = recs.filter(r => r.tbl === 'memories' && r.data.media && String(r.data.media).startsWith(own) && !receipts.has(r.data.media))
+        .map(r => ({ id: r.id, f: r.data.media.slice(own.length), c: r.data.caption || '', by: r.data.by || '', day: String(r.data.day || r.created_at).slice(0, 10), at: r.data.at || r.created_at, up: r.created_at }))
+        .sort((a, b) => a.day.localeCompare(b.day) || new Date(a.at) - new Date(b.at) || a.id.localeCompare(b.id));
+      if (!list.length) return;
+      const n = await last(dir, +(localStorage.getItem(LS) || 0));
+      const old = n ? await fetch(pub(`${dir}/${n}.json`)).then(r => r.json()).catch(() => null) : null;
+      localStorage.setItem(LS, n);
+      const had = new Set(((old && old.list) || []).filter(x => x.t).map(x => x.f));
+      if (old && plain(old.list) === plain(list)) return;
+      // קודם מפרסמים מיד, עם התמונות הקטנות שכבר יש. אחר כך משלימים את החסרות
+      const send = async m => { const r = await put(`${dir}/${m}.json`, JSON.stringify({ v: 1, name: h.trip.name || 'טונלה 2026', from: h.trip.from, to: h.trip.to, people: h.people, list }), 'application/json'); if (r.ok) localStorage.setItem(LS, m); return r.ok; };
+      for (const x of list) if (had.has(x.f)) x.t = 1;
+      const miss = list.filter(x => !x.t);
+      if (miss.length > 8 && !old) { /* פעם ראשונה: מכינים הכל ואז מפרסמים */ }
+      else if (miss.length && !await send(n + 1)) { again = true; return; }
+      let made = 0;
+      for (const x of miss) try { if (await thumb(dir, own + x.f)) { x.t = 1; made++; } } catch { /* האורחים יראו את התמונה המלאה */ }
+      if (made || !miss.length || !old) { const m = await last(dir, +(localStorage.getItem(LS) || 0)); if (!await send(m + 1)) again = true; }
+    } catch { /* אין קליטה. ננסה שוב בפעם הבאה */ } finally { busy = false; if (again) { again = false; soon(6000); } }
+  }
+  const soon = ms => { clearTimeout(timer); timer = setTimeout(publish, ms); };
+  window.addEventListener('trip:change', e => { if (['memories', 'expenses'].includes(e.detail && e.detail.table)) soon(4000); });
+  soon(9000); setInterval(() => { if (document.visibilityState === 'visible') publish(); }, 4 * 60e3);
+
+  // הכפתור במסך התיעוד
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-guest]'); if (!b) return;
+    const url = await link(), text = 'עוקבים אחרי הטיול שלנו בטונלה: תמונות וסרטונים, מתעדכן לאורך כל הטיול';
+    if (b.dataset.guest === 'open') { window.open(url, '_blank'); return; }
+    if (b.dataset.guest === 'share' && navigator.share) { try { await navigator.share({ title: 'טונלה 2026', text, url }); } catch { /* בוטל */ } return; }
+    try { await navigator.clipboard.writeText(`${text}\n${url}`); h.toast('הקישור לאורחים הועתק'); } catch { prompt('העתיקו את הקישור:', url); }
+  });
+  window.tripGuest = { link, publish };
+})();
