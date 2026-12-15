@@ -6,7 +6,8 @@
   const BASE = C.supabaseUrl + '/storage/v1/object/', H = { apikey: C.supabaseKey, Authorization: 'Bearer ' + C.supabaseKey };
   const sha = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
   let ids = null;
-  const keys = async () => ids || (ids = { trip: (await sha(h.secret)).slice(0, 32), gid: (await sha(h.secret + '|guest|1')).slice(0, 20) });
+  // fid: תיקייה סודית של רשימת התמונות. האורח מקבל אותה רק אחרי שאחד מחברי הטיול אישר אותו
+  const keys = async () => ids || (ids = { trip: (await sha(h.secret)).slice(0, 32), gid: (await sha(h.secret + '|guest|1')).slice(0, 20), fid: (await sha(h.secret + '|feed|1')).slice(0, 32) });
   const link = async () => { const k = await keys(); return new URL('guest.html', location.href.split('#')[0].split('?')[0]).href + '#' + k.trip + k.gid; };
   const pub = p => `${BASE}public/ski-trip/${p}`;
   const put = (p, body, type) => fetch(`${BASE}ski-trip/${p}`, { method: 'POST', headers: { ...H, 'Content-Type': type, 'cache-control': 'max-age=31536000' }, body });
@@ -44,7 +45,7 @@
     if (busy) { again = true; return; }
     busy = true;
     try {
-      const { trip, gid } = await keys(), dir = `${trip}/g-${gid}`, LS = 'ski-guest-n';
+      const { trip, gid, fid } = await keys(), dir = `${trip}/g-${gid}`, fdir = `${trip}/x-${fid}`, LS = 'ski-guest-xn';
       // תמיד רשימה טרייה מהענן, כדי שטלפון שהתעורר לא יפרסם מצב ישן
       const res = await fetch(C.supabaseUrl + '/rest/v1/rpc/ski_list', { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ secret: h.secret }) });
       if (!res.ok) return;
@@ -55,20 +56,20 @@
         .map(r => ({ id: r.id, f: r.data.media.slice(own.length), c: r.data.caption || '', by: r.data.by || '', day: String(r.data.day || r.created_at).slice(0, 10), at: r.data.at || r.created_at, up: r.created_at }))
         .sort((a, b) => a.day.localeCompare(b.day) || new Date(a.at) - new Date(b.at) || a.id.localeCompare(b.id));
       if (!list.length) return;
-      const n = await last(dir, +(localStorage.getItem(LS) || 0));
-      const old = n ? await fetch(pub(`${dir}/${n}.json`)).then(r => r.json()).catch(() => null) : null;
+      const n = await last(fdir, +(localStorage.getItem(LS) || 0));
+      const old = n ? await fetch(pub(`${fdir}/${n}.json`)).then(r => r.json()).catch(() => null) : null;
       localStorage.setItem(LS, n);
       const had = new Set(((old && old.list) || []).filter(x => x.t).map(x => x.f));
       if (old && plain(old.list) === plain(list)) return;
       // קודם מפרסמים מיד, עם התמונות הקטנות שכבר יש. אחר כך משלימים את החסרות
-      const send = async m => { const r = await put(`${dir}/${m}.json`, JSON.stringify({ v: 1, name: h.trip.name || 'טונלה 2026', from: h.trip.from, to: h.trip.to, people: h.people, list }), 'application/json'); if (r.ok) localStorage.setItem(LS, m); return r.ok; };
+      const send = async m => { const r = await put(`${fdir}/${m}.json`, JSON.stringify({ v: 1, name: h.trip.name || 'טונלה 2026', from: h.trip.from, to: h.trip.to, people: h.people, list }), 'application/json'); if (r.ok) localStorage.setItem(LS, m); return r.ok; };
       for (const x of list) if (had.has(x.f)) x.t = 1;
       const miss = list.filter(x => !x.t);
       if (miss.length > 8 && !old) { /* פעם ראשונה: מכינים הכל ואז מפרסמים */ }
       else if (miss.length && !await send(n + 1)) { again = true; return; }
       let made = 0;
       for (const x of miss) try { if (await thumb(dir, own + x.f)) { x.t = 1; made++; } } catch { /* האורחים יראו את התמונה המלאה */ }
-      if (made || !miss.length || !old) { const m = await last(dir, +(localStorage.getItem(LS) || 0)); if (!await send(m + 1)) again = true; }
+      if (made || !miss.length || !old) { const m = await last(fdir, +(localStorage.getItem(LS) || 0)); if (!await send(m + 1)) again = true; }
     } catch { /* אין קליטה. ננסה שוב בפעם הבאה */ } finally { busy = false; if (again) { again = false; soon(6000); } }
   }
   const soon = ms => { clearTimeout(timer); timer = setTimeout(publish, ms); };
@@ -140,5 +141,45 @@
     }
     return false;
   }
-  window.tripGuest = { link, publish, visits, seenVisits, notes, seenNotes, hiddenNotes, setHidden, postNote };
+  // בקשות כניסה של אורחים (תיקייה r-) והאישורים (תיקייה a-). כל קובץ ממוספר, ואי אפשר לדרוס
+  const readDir = (prefix, LSK, map) => async () => {
+    const { trip, gid } = await keys(), dir = `${trip}/${prefix}-${gid}`; let have; try { have = JSON.parse(localStorage.getItem(LSK)) || []; } catch { have = []; }
+    const n = await last(dir, have.length);
+    for (let k = have.length + 1; k <= n; k += 8) {
+      const part = await Promise.all(Array.from({ length: Math.min(8, n - k + 1) }, (_, i) => fetch(pub(`${dir}/${k + i}.json`)).then(r => r.ok ? r.json() : null).catch(() => null)));
+      const bad = part.indexOf(null);
+      have.push(...(bad < 0 ? part : part.slice(0, bad)).map((x, i) => map(x, k + i)));
+      if (bad >= 0) break;
+    }
+    try { localStorage.setItem(LSK, JSON.stringify(have)); } catch { /* אין מקום */ }
+    return have;
+  };
+  const okKey = k => k && typeof k.x === 'string' && typeof k.y === 'string' && k.x.length < 60 && k.y.length < 60;
+  const readReqs = readDir('r', 'ski-greq', (x, k) => ({ k, vid: String(x.vid || '').slice(0, 40), name: String(x.name || '').slice(0, 30), dev: String(x.dev || '').slice(0, 12), pub: okKey(x.pub) ? { x: x.pub.x, y: x.pub.y } : null, at: String(x.at || '') }));
+  const readAnswers = readDir('a', 'ski-gans', (x, k) => ({ k, vid: String(x.vid || '').slice(0, 40), ok: x.ok ? 1 : 0, by: String(x.by || '').slice(0, 30), at: String(x.at || '') }));
+  let rBusy = null;
+  const requests = () => rBusy || (rBusy = Promise.all([readReqs(), readAnswers()]).then(([reqs, ans]) => ({ reqs, ans })).finally(() => { rBusy = null; }));
+  // אישור: מצפינים את שם התיקייה הסודית במפתח שרק המכשיר של האורח יכול לפתוח
+  async function answer(req, ok) {
+    const { trip, gid, fid } = await keys(), dir = `${trip}/a-${gid}`, S = crypto.subtle;
+    const rec = { v: 1, vid: req.vid, ok: ok ? 1 : 0, by: h.me ? h.me() || '' : '', at: new Date().toISOString() };
+    if (ok) {
+      if (!req.pub) throw new Error('key');
+      const gk = await S.importKey('jwk', { kty: 'EC', crv: 'P-256', x: req.pub.x, y: req.pub.y, ext: true }, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+      const eph = await S.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+      const bits = await S.deriveBits({ name: 'ECDH', public: gk }, eph.privateKey, 256);
+      const key = await S.importKey('raw', await S.digest('SHA-256', bits), 'AES-GCM', false, ['encrypt']);
+      const iv = crypto.getRandomValues(new Uint8Array(12)), b64 = a => btoa(String.fromCharCode(...new Uint8Array(a)));
+      const ej = await S.exportKey('jwk', eph.publicKey);
+      Object.assign(rec, { epk: { x: ej.x, y: ej.y }, iv: b64(iv), ct: b64(await S.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(fid))) });
+    }
+    let n = await last(dir, 0);
+    for (let i = 0; i < 6; i++, n++) {
+      const r = await put(`${dir}/${n + 1}.json`, JSON.stringify(rec), 'application/json');
+      if (r.ok) { await readAnswers(); return true; }
+      if (r.status >= 500 || r.status === 401 || r.status === 403) return false;
+    }
+    return false;
+  }
+  window.tripGuest = { link, publish, visits, seenVisits, notes, seenNotes, hiddenNotes, setHidden, postNote, requests, answer };
 })();

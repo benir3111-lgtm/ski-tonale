@@ -99,13 +99,15 @@
     .ask input:focus { outline: none; border-color: var(--text); }
     .ask div button { padding: 12px 20px; border-radius: 14px; background: var(--text); color: #fff; font-weight: 800; }
     .ask [data-skip] { background: none; color: var(--muted); margin-top: 8px; padding: 6px 2px; }
-  </style>
+  .gate p { max-width: 420px; margin: 0 auto; } .gate-f { display: grid; gap: 10px; max-width: 340px; margin: 22px auto 0; } .gate-f input { font: inherit; font-size: 18px; padding: 14px 16px; border-radius: 14px; border: 2px solid #ddd; text-align: center; } .gate-f button { margin-top: 0; } .gate-err { color: #c62828; margin-top: 12px !important; } .gate-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--text); margin-top: 22px; animation: gp 1.2s infinite; } @keyframes gp { 50% { opacity: .2; } }
+img,video{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+</style>
 </head>
 <body>
 <main id="app"><div class="msg"><h2>טוען את התמונות</h2><p>עוד רגע.</p></div></main>
 <form class="ask" id="ask" hidden><b>מי נכנס?</b><p>כתבו את השם שלכם, כדי שחברי הטיול יידעו שביקרתם.</p><div><input name="n" maxlength="30" placeholder="השם שלכם" autocomplete="name" enterkeyhint="done" required><button>שמירה</button></div><button type="button" data-skip>לא עכשיו</button></form>
 <div class="view" id="view" role="dialog" aria-modal="true" aria-label="תצוגה מוגדלת">
-  <header><button data-x aria-label="סגירה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="cmb" data-cm aria-label="הערות על התמונה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span id="vcn">הערות</span></button><button class="cmb" data-dl aria-label="שמירה לטלפון"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>שמירה</span></button><span id="vn" dir="ltr"></span></header>
+  <header><button data-x aria-label="סגירה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="cmb" data-cm aria-label="הערות על התמונה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span id="vcn">הערות</span></button><span id="vn" dir="ltr"></span></header>
   <div class="stage" id="stage"></div>
   <div class="sheet" id="sheet" hidden><div class="sheet__h"><b>הערות על התמונה</b><button data-cmx aria-label="סגירת ההערות"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="sheetList" class="notes"></div><div id="sheetForm"></div></div>
   <nav><button data-go="-1" aria-label="הקודם"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><span id="vc"></span><button data-go="1" aria-label="הבא"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button></nav>
@@ -120,9 +122,9 @@
   const msg = (a, b, retry) => { app.innerHTML = `<div class="msg"><h2>${a}</h2><p>${b}</p>${retry ? '<button data-retry>לנסות שוב</button>' : ''}</div>`; };
   if (!m) { msg('הקישור לא שלם', 'בקשו מחברי הטיול לשלוח לכם שוב את הקישור המלא.'); return; }
   const ROOT = window.APP_CONFIG.supabaseUrl + '/storage/v1/object/public/ski-trip/' + m[1] + '/', DIR = ROOT + 'g-' + m[2] + '/';
-  const SEEN = 'guest-seen', LN = 'guest-n', get = k => { try { return localStorage.getItem(k); } catch { return null; } }, set = (k, v) => { try { localStorage.setItem(k, v); } catch { /* גלישה פרטית */ } };
+  const SEEN = 'guest-seen', LN = 'guest-xn', get = k => { try { return localStorage.getItem(k); } catch { return null; } }, set = (k, v) => { try { localStorage.setItem(k, v); } catch { /* גלישה פרטית */ } };
   const seen = +(get(SEEN) || 0);
-  let n = +(get(LN) || 0), feed = null, list = [], cur = -1;
+  let n = +(get(LN) || 0), feed = null, list = [], cur = -1, XDIR = '';
   const probe = D => async i => { const r = await fetch(`${D}${i}.json?x=${Date.now()}`, { method: 'HEAD', cache: 'no-store' }); if (r.status >= 500) throw new Error(); return r.ok; };
   async function last(lo, has = probe(DIR)) {
     if (lo && !await has(lo)) lo = 0;
@@ -154,11 +156,11 @@
   }
   async function load(first) {
     try {
-      const k = await last(n || 0);
+      const k = await last(n || 0, probe(XDIR));
       if (!k) { if (first) msg('עוד אין כאן תמונות', 'ברגע שיעלו תמונות מהטיול, הן יופיעו כאן.', true); return; }
       if (feed && k === n) return;
       if (feed && typing()) return; // לא מוחקים למישהו הודעה באמצע הכתיבה
-      const f = await fetch(`${DIR}${k}.json`).then(r => { if (!r.ok) throw new Error(); return r.json(); });
+      const f = await fetch(`${XDIR}${k}.json`).then(r => { if (!r.ok) throw new Error(); return r.json(); });
       const open = list[cur]; feed = f; n = k; set(LN, n); list = f.list.filter(ok);
       if (open) cur = list.findIndex(x => x.id === open.id);
       const y = scrollY; draw(); scrollTo(0, y); paintNotes(); set(SEEN, Math.max(...list.map(x => +new Date(x.up))));
@@ -304,25 +306,84 @@
   function show(i) {
     if (i < 0 || i >= list.length) return;
     cur = i; const x = list[i], u = esc(ROOT + x.f);
-    stage.innerHTML = isV(x) ? `<video src="${u}" ${x.t ? `poster="${esc(small(x))}"` : ''} controls autoplay playsinline></video>` : `${x.t ? `<img src="${esc(small(x))}" alt="">` : ''}<img src="${u}" alt="${esc(x.c)}">`;
+    stage.innerHTML = isV(x) ? `<video src="${u}" ${x.t ? `poster="${esc(small(x))}"` : ''} controls autoplay playsinline controlslist="nodownload noremoteplayback" disablepictureinpicture></video>` : `${x.t ? `<img src="${esc(small(x))}" alt="">` : ''}<img src="${u}" alt="${esc(x.c)}">`;
     document.getElementById('vn').textContent = `${i + 1} / ${list.length}`; document.getElementById('vc').textContent = x.c || '';
     if (!sheet.hidden) openSheet(); else paintNotes();
-    const db = view.querySelector('[data-dl] span'); if (db) db.textContent = 'שמירה';
-    if (!isV(x)) saveFile(ROOT + x.f, x.f, false).catch(() => {});
     view.querySelector('[data-go="-1"]').disabled = !i; view.querySelector('[data-go="1"]').disabled = i === list.length - 1;
     if (!view.classList.contains('on')) { view.classList.add('on'); document.body.style.overflow = 'hidden'; history.pushState({ v: 1 }, ''); view.querySelector('[data-x]').focus(); }
   }
   const hide = () => { const b = document.querySelector(`[data-i="${cur}"]`); cur = -1; sheet.hidden = true; view.classList.remove('on'); stage.innerHTML = ''; document.body.style.overflow = ''; if (b) b.focus({ preventScroll: true }); };
+  // לאורחים רק צפייה: בלי תפריט שמירה בלחיצה ארוכה או בלחיצה ימנית, ובלי גרירה של התמונה
+  document.addEventListener('contextmenu', e => { if (e.target.closest('img,video')) e.preventDefault(); });
+  document.addEventListener('dragstart', e => { if (e.target.closest('img,video')) e.preventDefault(); });
   addEventListener('popstate', () => { if (view.classList.contains('on')) hide(); });
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-i]'), g = e.target.closest('[data-go]');
-    if (t) show(+t.dataset.i); else if (g) show(cur + +g.dataset.go); else if (e.target.closest('[data-x]')) history.back(); else if (e.target.closest('[data-retry]')) load(true); else if (e.target.closest('[data-rename]')) askName(true); else if (e.target.closest('[data-cm]')) openSheet(); else if (e.target.closest('[data-dl]') && cur >= 0) saveMedia(e.target.closest('[data-dl]'), ROOT + list[cur].f, list[cur].f, isV(list[cur])); else if (e.target.closest('[data-cmx]')) sheet.hidden = true; else if (e.target.closest('[data-more]')) { wallN += 20; paintNotes(); }
+    if (t) show(+t.dataset.i); else if (g) show(cur + +g.dataset.go); else if (e.target.closest('[data-x]')) history.back(); else if (e.target.closest('[data-retry]')) gate(); else if (e.target.closest('[data-rename]')) askName(true); else if (e.target.closest('[data-cm]')) openSheet(); else if (e.target.closest('[data-dl]') && cur >= 0) saveMedia(e.target.closest('[data-dl]'), ROOT + list[cur].f, list[cur].f, isV(list[cur])); else if (e.target.closest('[data-cmx]')) sheet.hidden = true; else if (e.target.closest('[data-more]')) { wallN += 20; paintNotes(); }
   });
   addEventListener('keydown', e => { if (!view.classList.contains('on') || /TEXTAREA|INPUT/.test(e.target.tagName)) return; if (e.key === 'Escape') history.back(); if (e.key === 'ArrowLeft') show(cur + 1); if (e.key === 'ArrowRight') show(cur - 1); });
   let sx = 0, sy = 0, multi = false;
   stage.addEventListener('touchstart', e => { multi = e.touches.length > 1; sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
   stage.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if (!multi && (!window.visualViewport || visualViewport.scale < 1.05) && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.6) show(cur + (dx > 0 ? 1 : -1)); }, { passive: true });
-  load(true);
+  // כניסה באישור: האורח שולח בקשה עם מפתח שנוצר במכשיר שלו. חבר טיול שמאשר מצפין לו את מקום התמונות,
+  // ורק המכשיר הזה יכול לפתוח את ההצפנה. בלי אישור הדף לא יודע איפה התמונות.
+  const S = crypto.subtle, RDIR = ROOT + 'r-' + m[2] + '/', ADIR = ROOT + 'a-' + m[2] + '/', UPR = window.APP_CONFIG.supabaseUrl + '/storage/v1/object/ski-trip/' + m[1] + '/r-' + m[2] + '/';
+  const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+  const ub64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+  async function myKey() {
+    const old = parse('guest-kp', null);
+    if (old && old.priv && old.pub) return old;
+    const kp = await S.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+    const priv = await S.exportKey('jwk', kp.privateKey), pj = await S.exportKey('jwk', kp.publicKey), k = { priv, pub: { x: pj.x, y: pj.y } };
+    set('guest-kp', JSON.stringify(k)); return k;
+  }
+  // מחפשים תשובה למכשיר הזה. התשובה האחרונה קובעת
+  async function answer() {
+    const n = await last(0, probe(ADIR)); let res = '';
+    for (let k = 1; k <= n; k += 8) {
+      const part = await Promise.all(Array.from({ length: Math.min(8, n - k + 1) }, (_, i) => fetch(`${ADIR}${k + i}.json?x=${Date.now()}`).then(r => r.ok ? r.json() : null).catch(() => null)));
+      for (const a of part) if (a && a.vid === vid) {
+        if (!a.ok) { res = 'no'; continue; }
+        try {
+          const me = await myKey(), priv = await S.importKey('jwk', me.priv, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+          const ep = await S.importKey('jwk', { kty: 'EC', crv: 'P-256', x: a.epk.x, y: a.epk.y, ext: true }, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+          const key = await S.importKey('raw', await S.digest('SHA-256', await S.deriveBits({ name: 'ECDH', public: ep }, priv, 256)), 'AES-GCM', false, ['decrypt']);
+          const fid = new TextDecoder().decode(await S.decrypt({ name: 'AES-GCM', iv: ub64(a.iv) }, key, ub64(a.ct)));
+          if (/^[0-9a-f]{32}$/.test(fid)) { set('guest-feed', fid); res = 'ok'; }
+        } catch { /* אושר למכשיר אחר עם אותו מזהה */ }
+      }
+    }
+    return res;
+  }
+  let waitT = 0;
+  function askScreen(err) {
+    app.innerHTML = `<div class="msg gate"><h2>כניסה באישור</h2><p>זה אלבום פרטי של ${'אבי, ברוך ובני'} מהטיול בטונלה. כתבו את השם שלכם, ואחד מהם יאשר אתכם.</p>
+      <form class="gate-f" data-req><input name="n" maxlength="30" required placeholder="השם שלכם" value="${esc(get(NAME) || '')}" autocomplete="name"><button>בקשת כניסה</button></form>${err ? '<p class="gate-err">הבקשה לא נשלחה. בדקו את האינטרנט ונסו שוב.</p>' : ''}</div>`;
+  }
+  function waitScreen() {
+    app.innerHTML = `<div class="msg gate"><h2>הבקשה נשלחה</h2><p>${esc(get(NAME) || '')}, ברגע שאחד מהחבר׳ה בטונלה יאשר אתכם, הדף ייפתח כאן לבד. אפשר גם לסגור ולחזור אחר כך לאותו קישור.</p><span class="gate-dot"></span></div>`;
+    clearTimeout(waitT); waitT = setTimeout(gate, 12000);
+  }
+  document.addEventListener('submit', async e => {
+    const f = e.target.closest('[data-req]'); if (!f) return; e.preventDefault(); e.stopImmediatePropagation();
+    const nm = f.n.value.trim().slice(0, 30); if (!nm) { f.n.focus(); return; }
+    const b = f.querySelector('button'); b.disabled = true; b.textContent = 'שולח…';
+    let ok = 0; try { const k = await myKey(); set(NAME, nm); ok = await writeNext(UPR, probe(RDIR), 'guest-rn', JSON.stringify({ v: 1, vid, name: nm, dev, pub: k.pub, at: new Date().toISOString() })); } catch { /* אין קליטה */ }
+    if (!ok) { askScreen(true); return; }
+    set('guest-req', '1'); waitScreen();
+  }, true);
+  async function gate() {
+    clearTimeout(waitT);
+    try {
+      let fid = get('guest-feed');
+      const mk = get('ski-trip-key:ski-tonale');
+      if (!fid && mk) fid = hex(await S.digest('SHA-256', new TextEncoder().encode(mk + '|feed|1'))).slice(0, 32);
+      if (!fid) { const a = await answer(); fid = get('guest-feed');
+        if (!fid) { if (a === 'no') { app.innerHTML = '<div class="msg gate"><h2>הבקשה לא אושרה</h2><p>אם זו טעות, דברו עם אבי, ברוך או בני.</p></div>'; return; } return get('guest-req') ? waitScreen() : askScreen(); } }
+      XDIR = ROOT + 'x-' + fid + '/'; load(true);
+    } catch { msg('אין חיבור כרגע', 'בדקו את האינטרנט ונסו שוב.', true); }
+  }
+  gate();
   setInterval(() => { if (document.visibilityState === 'visible') load(); }, 60e3);
   setInterval(() => { if (document.visibilityState === 'visible' && feed) loadNotes(); }, 30e3);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { load(); if (feed) visit(); } });

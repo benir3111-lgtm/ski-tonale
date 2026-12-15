@@ -50,15 +50,29 @@ jobs:
               console.log("note", n, r.status);
             }
             fs.writeFileSync("state/n", String(n));
+            // בקשות כניסה חדשות לדף האורחים
+            const rdir = `${url}/storage/v1/object/public/ski-trip/${trip}/r-${gid}/`, rhas = async i => (await fetch(`${rdir}${i}.json?x=${Date.now()}`, { method: "HEAD" })).ok;
+            let r = fs.existsSync("state/r") ? +fs.readFileSync("state/r", "utf8").trim() : -1;
+            if (r < 0) { r = 0; while (await rhas(r + 1)) r++; changed = true; }
+            while (await rhas(r + 1)) {
+              r++; changed = true;
+              const x = await (await fetch(`${rdir}${r}.json`)).json().catch(() => null); if (!x) continue;
+              const name = clip(x.name, 30) || "מישהו";
+              const q = await fetch(`${url}/functions/v1/ski-notify`, { method: "POST", headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" },
+                body: JSON.stringify({ secret: S, title: "בקשת כניסה לאלבום", body: `${name} מבקש לראות את התמונות מהטיול. לחצו כדי לאשר`, url: "./#/x/guests", tag: "greq-" + r }) });
+              console.log("request", r, q.status);
+            }
+            fs.writeFileSync("state/r", String(r));
             if (changed) fs.writeFileSync("state/changed", "1");
           })().catch(e => { console.log("error", e.message); process.exit(0); });
           JS
           mkdir -p state
           curl -sf "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/notes-state/n?t=$(date +%s)" -o state/n || echo -1 > state/n
+          curl -sf "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/notes-state/r?t=$(date +%s)" -o state/r || rm -f state/r
           save() {
             [ -f state/changed ] || return 0
             rm -f state/changed
-            (cd state && rm -rf .git && git init -q -b notes-state && git add n \
+            (cd state && rm -rf .git && git init -q -b notes-state && git add n r \
               && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "guest notes state" \
               && git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" notes-state) || echo "state not saved"
           }
