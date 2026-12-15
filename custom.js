@@ -1106,6 +1106,7 @@
     if (show.music) show.music.start();
     el.addEventListener('click', e => {
       if (e.target.closest('.show__x')) return closeShow();
+      if (e.target.closest('.show__seek')) return;
       if (e.target.closest('.show__snd')) { show.muted = !show.muted; e.target.textContent = show.muted ? '🔇' : '🔊'; const v = el.querySelector('video'); if (v) v.muted = show.muted; mix(); return; }
       const x = e.clientX / window.innerWidth;
       go(x > 0.5 ? -1 : 1); // מימין לשמאל: לחיצה בצד שמאל מתקדמת
@@ -1127,14 +1128,22 @@
     else {
       const m = it.m;
       const meta = `<div class="show__meta">${m.caption ? `<b>${h.esc(m.caption)}</b>` : ''}<small>${h.esc(m.by ? 'צילם ' + m.by : '')}</small></div>`;
-      stage.innerHTML = h.isVideo(m.media) ? `<video src="${h.esc(m.media)}" playsinline autoplay ${s.muted ? 'muted' : ''}></video>${meta}` : `<img src="${h.esc(m.media)}" alt="">${meta}`;
+      stage.innerHTML = h.isVideo(m.media) ? `<video src="${h.esc(m.media)}" playsinline autoplay ${s.muted ? 'muted' : ''}></video>${meta}<div class="show__seek"><button data-pp aria-label="עצירה">❚❚</button><span data-ct>0:00</span><input type="range" min="0" max="1000" value="0" aria-label="מיקום בסרטון"><span data-dt></span></div>` : `<img src="${h.esc(m.media)}" alt="">${meta}`;
     }
     mix();
     const dur = it.card ? 2600 : 4500;
     const bar = s.el.querySelector('.show__bars i.on b');
     const v = stage.querySelector('video');
     if (v) {
-      v.addEventListener('loadedmetadata', () => { if (bar) bar.style.transitionDuration = (v.duration || 6) + 's'; requestAnimationFrame(() => bar && (bar.style.width = '100%')); });
+      // פס זמן: גוררים לאמצע הסרטון, ועוצרים או ממשיכים
+      const rg = stage.querySelector('.show__seek input'), pp = stage.querySelector('[data-pp]'), fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+      let drag = false;
+      const sync = () => { const d = v.duration || 0; if (!d) return; if (!drag) rg.value = Math.round(v.currentTime / d * 1000); stage.querySelector('[data-ct]').textContent = fmt(v.currentTime); if (bar) bar.style.width = (v.currentTime / d * 100) + '%'; };
+      v.addEventListener('loadedmetadata', () => { stage.querySelector('[data-dt]').textContent = fmt(v.duration || 0); if (bar) bar.style.transitionDuration = '0ms'; });
+      v.addEventListener('timeupdate', sync);
+      rg.addEventListener('input', () => { drag = true; if (v.duration) { v.currentTime = rg.value / 1000 * v.duration; sync(); } });
+      rg.addEventListener('change', () => { drag = false; });
+      pp.addEventListener('click', () => { if (v.paused) { v.play().catch(() => {}); pp.textContent = '❚❚'; pp.setAttribute('aria-label', 'עצירה'); } else { v.pause(); pp.textContent = '▶'; pp.setAttribute('aria-label', 'המשך'); } });
       v.addEventListener('ended', () => go(1));
       v.addEventListener('error', () => { s.timer = setTimeout(() => go(1), 1500); });
     } else {
@@ -1142,6 +1151,62 @@
       s.timer = setTimeout(() => go(1), dur);
     }
   }
+  // ---------- צפייה בתמונות: מסך מלא, גוללים הצידה בין התמונות בלי לצאת ולהיכנס ----------
+  let gv = null;
+  const SVGX = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  function gvSlide(i) {
+    const m = gv.items[i], s = gv.el.querySelector(`[data-gv="${i}"]`);
+    if (!s || s.dataset.on) return; s.dataset.on = 1;
+    s.innerHTML = h0.isVideo(m.media) ? `<video src="${h0.esc(m.media)}#t=0.1" controls playsinline preload="metadata"></video>` : `<img src="${h0.esc(m.media)}" alt="${h0.esc(m.caption || '')}" draggable="false">`;
+  }
+  function gvAt(i) {
+    if (!gv) return; i = Math.max(0, Math.min(gv.items.length - 1, i));
+    const was = gv.i; gv.i = i; const m = gv.items[i];
+    for (let k = i - 2; k <= i + 2; k++) if (k >= 0 && k < gv.items.length) gvSlide(k);
+    if (was !== i) gv.el.querySelectorAll('video').forEach(v => { if (v.closest('[data-gv]').dataset.gv != i) v.pause(); });
+    gv.el.querySelector('.gv__n').textContent = `${i + 1} / ${gv.items.length}`;
+    gv.el.querySelector('.gv__cap').innerHTML = `${m.caption ? `<b>${h0.esc(m.caption)}</b>` : ''}<small>${h0.esc([m.by ? 'צילם ' + m.by : '', h0.relDay(m.at || m.created_at)].filter(Boolean).join(' · '))}</small>`;
+    gv.el.querySelector('[data-gv-info]').href = `#/t/memories/${encodeURIComponent(m.id)}`;
+    gv.el.querySelector('[data-gv-save]').href = m.media;
+    gv.el.querySelector('[data-gv-prev]').disabled = !i; gv.el.querySelector('[data-gv-next]').disabled = i === gv.items.length - 1;
+  }
+  const gvGo = i => { const s = gv && gv.el.querySelector(`[data-gv="${Math.max(0, Math.min(gv.items.length - 1, i))}"]`); if (s) s.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); };
+  function gvOpen(items, start) {
+    gvClose(true);
+    const el = document.createElement('div');
+    el.className = 'gv'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'צפייה בתמונות');
+    el.innerHTML = `<header class="gv__top"><button class="gv__b" data-gv-x aria-label="סגירה">${SVGX}</button><span class="gv__n ltr"></span><span class="gv__acts"><a class="gv__b gv__b--t" data-gv-save target="_blank" rel="noopener" download aria-label="שמירה לטלפון">${h0.icon('download')}</a><a class="gv__b gv__b--t" data-gv-info>פרטים</a></span></header>
+      <div class="gv__track" dir="rtl">${items.map((m, i) => `<div class="gv__s" data-gv="${i}"></div>`).join('')}</div>
+      <footer class="gv__bot"><button class="gv__b" data-gv-prev aria-label="הקודמת"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><div class="gv__cap"></div><button class="gv__b" data-gv-next aria-label="הבאה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button></footer>`;
+    document.body.append(el); document.body.style.overflow = 'hidden';
+    gv = { el, items, i: -1 };
+    const track = el.querySelector('.gv__track');
+    const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting && e.intersectionRatio > .6) gvAt(+e.target.dataset.gv); }, { root: track, threshold: [.6] });
+    track.querySelectorAll('.gv__s').forEach(s => io.observe(s)); gv.io = io;
+    gvAt(start);
+    track.querySelector(`[data-gv="${start}"]`).scrollIntoView({ inline: 'center', block: 'nearest' });
+    history.pushState({ gv: 1 }, '');
+    el.addEventListener('click', e => {
+      if (e.target.closest('[data-gv-x]')) history.back();
+      else if (e.target.closest('[data-gv-prev]')) gvGo(gv.i - 1);
+      else if (e.target.closest('[data-gv-next]')) gvGo(gv.i + 1);
+      else if (e.target.closest('[data-gv-info]')) gvClose(true);
+    });
+    el.querySelector('[data-gv-x]').focus();
+  }
+  function gvClose(silent) {
+    if (!gv) return; gv.io.disconnect(); gv.el.remove(); gv = null; document.body.style.overflow = '';
+    if (!silent && history.state && history.state.gv) history.back();
+  }
+  window.addEventListener('popstate', () => { if (gv) gvClose(true); });
+  document.addEventListener('keydown', e => { if (!gv) return; if (e.key === 'Escape') history.back(); if (e.key === 'ArrowLeft') gvGo(gv.i + 1); if (e.key === 'ArrowRight') gvGo(gv.i - 1); });
+  document.addEventListener('click', e => {
+    const a = e.target.closest('.album--chap a.tile'); if (!a || e.metaKey || e.ctrlKey) return;
+    const id = decodeURIComponent((a.getAttribute('href') || '').split('/').pop()), items = chapters(h0).list.flatMap(c => c.items).filter(m => m.media), i = items.findIndex(m => String(m.id) === id);
+    if (i < 0) return; e.preventDefault(); gvOpen(items, i);
+  });
+
+  window.addEventListener('hashchange', () => gvClose(true));
   document.addEventListener('click', e => { const b = e.target.closest('[data-show]'); if (b) { e.preventDefault(); openShow(Number(b.dataset.show) || 0); } });
   window.addEventListener('hashchange', closeShow);
 

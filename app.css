@@ -756,3 +756,23 @@ a.slope { color: inherit; text-decoration: none; }
 .gnote__t { display: block; margin-top: 4px; font-size: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .gnote .btn { flex: none; }
 .gnote--off { opacity: .55; }
+.gv { position: fixed; inset: 0; z-index: 90; background: #07090d; color: #fff; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.gv__top, .gv__bot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
+.gv__bot { padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); }
+.gv__acts { display: flex; gap: 8px; }
+.gv__b { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgb(255 255 255 / .14); color: #fff; cursor: pointer; text-decoration: none; }
+.gv__b--t { width: auto; padding: 0 16px; border-radius: 999px; font-weight: 800; font-size: 15px; }
+.gv__b svg { width: 22px; height: 22px; }
+.gv__b:disabled { opacity: .25; }
+.gv__n { font-weight: 700; opacity: .85; }
+.gv__track { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; scrollbar-width: none; min-height: 0; }
+.gv__track::-webkit-scrollbar { display: none; }
+.gv__s { flex: 0 0 100%; width: 100%; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; display: grid; place-items: center; overflow: hidden; }
+.gv__s img, .gv__s video { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.gv__s video { width: 100%; height: 100%; background: #000; }
+.gv__cap { flex: 1; min-width: 0; text-align: center; display: grid; gap: 2px; }
+.gv__cap b { font-size: 17px; } .gv__cap small { font-size: 14px; opacity: .75; }
+.show__seek { position: absolute; z-index: 3; inset: auto 16px calc(18px + env(safe-area-inset-bottom)) 16px; display: flex; align-items: center; gap: 10px; direction: ltr; font-size: 13px; font-weight: 700; }
+.show__seek input { flex: 1; accent-color: #F9B914; height: 28px; }
+.show__seek button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgb(0 0 0 / .45); color: #fff; font-size: 16px; cursor: pointer; }
+.show__stage video ~ .show__meta { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
