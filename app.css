@@ -751,3 +751,8 @@ a.slope { color: inherit; text-decoration: none; }
 .dinner-have p { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .dinner-have .chip { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--surface-2); font-weight: 700; font-size: 14px; }
 .dinner:not([open]) .dinner__top::after { content: 'למתכון ›'; margin-inline-start: auto; color: var(--text); font-weight: 800; }
+.gnote { align-items: flex-start; cursor: default; }
+.gnote .item__main b, .gnote .item__main small { white-space: normal; }
+.gnote__t { display: block; margin-top: 4px; font-size: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.gnote .btn { flex: none; }
+.gnote--off { opacity: .55; }

@@ -1033,7 +1033,7 @@
       </section>
       <label class="upload-many card">${h.icon('image')}<span><b>העלאת תמונות וסרטונים</b><small>בוחרים מהגלריה כמה שרוצים בבת אחת. הם מסתדרים לבד לפי יום הצילום. סרטון: עד 50MB.</small></span><input type="file" accept="image/*,video/*" multiple data-many hidden></label>
       <div class="pick-row pick-row--big"><label class="btn btn--ghost">${h.icon('camera')}צילום תמונה<input type="file" accept="image/*" capture="environment" data-many hidden></label><label class="btn btn--ghost">${h.icon('video')}צילום סרטון<input type="file" accept="video/*" capture="environment" data-many hidden></label></div>
-      <section class="card guest-card"><b>קישור לאורחים</b><p>המשפחה והחברים רואים רק את התמונות והסרטונים מכאן. בלי הוצאות, מסמכים או צ'אט.</p><div class="btn-row"><button class="btn btn--primary" data-guest="share">${h.icon('plus')}שליחה לקבוצה</button><button class="btn btn--ghost" data-guest="copy">העתקה</button><button class="btn btn--ghost" data-guest="open">הצצה</button><a class="btn btn--ghost" href="#/x/guests">${h.icon('users')}מי נכנס${guestCount() ? ` · ${guestCount()}` : ''}</a></div></section>
+      <section class="card guest-card"><b>קישור לאורחים</b><p>המשפחה והחברים רואים רק את התמונות והסרטונים מכאן. בלי הוצאות, מסמכים או צ'אט.</p><div class="btn-row"><button class="btn btn--primary" data-guest="share">${h.icon('plus')}שליחה לקבוצה</button><button class="btn btn--ghost" data-guest="copy">העתקה</button><button class="btn btn--ghost" data-guest="open">הצצה</button><a class="btn btn--ghost" href="#/x/guests">${h.icon('users')}מי נכנס${guestCount() ? ` · ${guestCount()}` : ''}</a><a class="btn btn--ghost" href="#/x/gnotes">${h.icon('chat')}הערות האורחים${gnotesCount() ? ` · ${gnotesCount()}` : ''}</a></div></section>
       ${media.length ? `<p class="album-who">${counts.map(([p, n]) => `<span><b>${h.esc(p)}</b> ${n}</span>`).join('')}</p>` : ''}
       ${list.map(chapterHtml).join('')}
       <p class="muted album-note">רק תמונות וסרטונים מהטיול. קבלות וחשבוניות מצרפים להוצאה, לא לכאן.</p>`;
@@ -1179,6 +1179,7 @@
     } catch (err) { if (err.name !== 'AbortError') location.href = waLink(m); }
   });
   // מי נכנס לדף האורחים וכמה פעמים
+  function lsArr(k) { try { const v = JSON.parse(localStorage.getItem(k)); return Array.isArray(v) ? v : []; } catch { return []; } }
   function guestRows(list) {
     const by = new Map();
     for (const v of list) {
@@ -1194,7 +1195,7 @@
   const when = (h, iso) => `${h.relDay(iso)} ב-${new Date(iso).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}`;
   let guestOpen = '', guestErr = false;
   function guestBody(h) {
-    const list = window.tripGuest ? window.tripGuest.seenVisits() : [], rows = guestRows(list), total = rows.reduce((s, g) => s + g.n, 0);
+    const list = lsArr('ski-visits'), rows = guestRows(list), total = rows.reduce((s, g) => s + g.n, 0);
     const today = rows.reduce((s, g) => s + g.times.filter(t => h.dayDiff(new Date(t)) === 0).length, 0);
     if (!rows.length) return `<div class="empty card"><b>עוד אף אחד לא נכנס</b><p class="muted">${guestErr ? 'אין חיבור כרגע. ננסה שוב בעוד רגע.' : 'ברגע שמישהו יפתח את הקישור לאורחים, הוא יופיע כאן.'}</p></div>`;
     return `<div class="kpis"><div class="kpi"><b>${rows.length}</b><span>אורחים נכנסו</span></div><div class="kpi"><b>${total}</b><span>כניסות בסך הכל</span></div><div class="kpi"><b>${today}</b><span>כניסות היום</span></div></div>
@@ -1204,7 +1205,7 @@
   }
   const guestPaint = () => { const el = document.querySelector('[data-guests]'); if (el) el.innerHTML = guestBody(h0); };
   async function guestLoad() {
-    if (!window.tripGuest) return;
+    if (!window.tripGuest) { setTimeout(guestLoad, 500); return; }
     try { await window.tripGuest.visits(); guestErr = false; } catch { guestErr = true; }
     guestPaint();
   }
@@ -1285,6 +1286,33 @@
       <div class="dinner-list">${list.filter(r => r !== pick).map(r => dinnerCard(h, r, have)).join('')}</div>
       <p class="muted album-note">ליד כל מנה כתוב אם היא בשרית, חלבית או פרווה. מוצרים ארוזים קונים רק עם הכשר שאתם סומכים עליו.</p>`;
   });
+
+  // הערות וצחוקים מהאורחים
+  function gnotesCount() { try { const h = new Set(JSON.parse(localStorage.getItem('ski-ghide')) || []); return (JSON.parse(localStorage.getItem('ski-gnotes')) || []).filter(x => x.text && !h.has(x.k)).length; } catch { return 0; } }
+  let gnErr = false, gnBusy = 0;
+  function gnBody(h) {
+    const all = lsArr('ski-gnotes').filter(x => x.text), hid = new Set(lsArr('ski-ghide'));
+    if (!all.length) return `<div class="empty card"><b>עוד אין הערות</b><p class="muted">${gnErr ? 'אין חיבור כרגע. ננסה שוב בעוד רגע.' : 'כשאורח יכתוב משהו בדף האורחים, זה יופיע כאן.'}</p></div>`;
+    const mem = h.rows.memories || [];
+    return `<div class="list">${all.slice().reverse().map(x => { const m = x.on && mem.find(r => String(r.media || '').endsWith('/' + x.on)), off = hid.has(x.k);
+      return `<div class="item gnote ${off ? 'gnote--off' : ''}">${m ? `<a class="item__av" href="#/t/memories/${h.esc(m.id)}">${h.isVideo(m.media) ? h.icon('video') : `<img src="${h.esc(m.media)}" alt="" loading="lazy">`}</a>` : `<span class="item__av">${h.esc([...(x.name || 'א')][0])}</span>`}
+        <span class="item__main"><b>${h.esc(x.name || 'אורח')}</b><small>${h.esc(when(h, x.at))}${x.on ? ' · על תמונה' : ''}${off ? ' · מוסתר מהאורחים' : ''}</small><span class="gnote__t">${h.esc(x.text)}</span></span>
+        <button class="btn btn--ghost btn--sm" data-gnhide="${x.k}" data-off="${off ? 1 : 0}" ${gnBusy === x.k ? 'disabled' : ''}>${off ? 'להחזיר' : 'הסתרה'}</button></div>`; }).join('')}</div>`;
+  }
+  const gnPaint = () => { const el = document.querySelector('[data-gnotes]'); if (el) el.innerHTML = gnBody(h0); };
+  async function gnLoad() { if (!window.tripGuest) { setTimeout(gnLoad, 500); return; } try { await window.tripGuest.notes(); gnErr = false; } catch { gnErr = true; } gnPaint(); }
+  L.view('gnotes', (params, h) => { setTimeout(gnLoad, 0);
+    return `${h.top('הערות מהאורחים', 'צחוקים, ברכות והערות מדף האורחים', '#/x/album')}
+      <div data-gnotes>${gnBody(h)}</div>
+      <p class="muted album-note">הסתרה מורידה את ההערה מדף האורחים. היא נשארת כאן, ואפשר להחזיר אותה.</p>`; });
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-gnhide]'); if (!b || !window.tripGuest) return;
+    gnBusy = +b.dataset.gnhide; gnPaint();
+    const ok = await window.tripGuest.setHidden(gnBusy, b.dataset.off !== '1').catch(() => false);
+    gnBusy = 0; gnPaint(); h0.toast(ok ? (b.dataset.off === '1' ? 'ההערה חזרה לדף האורחים' : 'ההערה הוסתרה מהאורחים') : 'לא הצלחתי. בדקו את החיבור');
+  });
+  setInterval(() => { if (document.visibilityState === 'visible' && location.hash.startsWith('#/x/gnotes')) gnLoad(); }, 30e3);
+  setTimeout(() => { if (window.tripGuest) window.tripGuest.notes().catch(() => {}); }, 14000);
 
   L.view('chat', (params, h) => {
     const me = h.me();

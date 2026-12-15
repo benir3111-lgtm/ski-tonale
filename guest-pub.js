@@ -99,5 +99,35 @@
     try { localStorage.setItem(VLS, JSON.stringify(have)); } catch { /* אין מקום */ }
     return have;
   })().finally(() => { vBusy = null; }));
-  window.tripGuest = { link, publish, visits, seenVisits };
+  // הערות וצחוקים של האורחים: קבצים ממוספרים בתיקייה c-. ההסתרה נשמרת כרשימה בתיקייה h- (הקובץ האחרון קובע)
+  const NLS = 'ski-gnotes', HLS = 'ski-ghide';
+  const seenNotes = () => { try { const v = JSON.parse(localStorage.getItem(NLS)); return Array.isArray(v) ? v : []; } catch { return []; } };
+  const hiddenNotes = () => { try { const v = JSON.parse(localStorage.getItem(HLS)); return new Set(Array.isArray(v) ? v : []); } catch { return new Set(); } };
+  let nBusy = null;
+  const notes = () => nBusy || (nBusy = (async () => {
+    const { trip, gid } = await keys(), dir = `${trip}/c-${gid}`, have = seenNotes();
+    const n = await last(dir, have.length);
+    for (let k = have.length + 1; k <= n; k += 8) {
+      const part = await Promise.all(Array.from({ length: Math.min(8, n - k + 1) }, (_, i) => fetch(pub(`${dir}/${k + i}.json`)).then(r => r.ok ? r.json() : null).catch(() => null)));
+      const bad = part.indexOf(null);
+      have.push(...(bad < 0 ? part : part.slice(0, bad)).map((x, i) => ({ k: k + i, name: String(x.name || '').slice(0, 30), text: String(x.text || '').slice(0, 400), on: String(x.on || '').slice(0, 80), at: String(x.at || '') })));
+      if (bad >= 0) break;
+    }
+    try { localStorage.setItem(NLS, JSON.stringify(have)); } catch { /* אין מקום */ }
+    const hn = await last(`${trip}/h-${gid}`, +(localStorage.getItem(HLS + '-n') || 0));
+    if (hn) { const hl = await fetch(pub(`${trip}/h-${gid}/${hn}.json`) + '?x=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null); if (hl && Array.isArray(hl.hide)) { localStorage.setItem(HLS, JSON.stringify(hl.hide.map(Number))); localStorage.setItem(HLS + '-n', hn); } }
+    return have;
+  })().finally(() => { nBusy = null; }));
+  async function setHidden(k, hide) {
+    const { trip, gid } = await keys(), dir = `${trip}/h-${gid}`, s = hiddenNotes();
+    if (hide) s.add(k); else s.delete(k);
+    let n = await last(dir, +(localStorage.getItem(HLS + '-n') || 0));
+    for (let i = 0; i < 6; i++, n++) {
+      const r = await put(`${dir}/${n + 1}.json`, JSON.stringify({ v: 1, hide: [...s] }), 'application/json');
+      if (r.ok) { localStorage.setItem(HLS, JSON.stringify([...s])); localStorage.setItem(HLS + '-n', n + 1); return true; }
+      if (r.status >= 500 || r.status === 401 || r.status === 403) return false;
+    }
+    return false;
+  }
+  window.tripGuest = { link, publish, visits, seenVisits, notes, seenNotes, hiddenNotes, setHidden };
 })();
