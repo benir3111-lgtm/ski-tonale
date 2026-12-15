@@ -110,7 +110,7 @@
     for (let k = have.length + 1; k <= n; k += 8) {
       const part = await Promise.all(Array.from({ length: Math.min(8, n - k + 1) }, (_, i) => fetch(pub(`${dir}/${k + i}.json`)).then(r => r.ok ? r.json() : null).catch(() => null)));
       const bad = part.indexOf(null);
-      have.push(...(bad < 0 ? part : part.slice(0, bad)).map((x, i) => ({ k: k + i, name: String(x.name || '').slice(0, 30), text: String(x.text || '').slice(0, 400), on: String(x.on || '').slice(0, 80), at: String(x.at || '') })));
+      have.push(...(bad < 0 ? part : part.slice(0, bad)).map((x, i) => ({ k: k + i, vid: String(x.vid || '').slice(0, 40), name: String(x.name || '').slice(0, 30), text: String(x.text || '').slice(0, 400), on: String(x.on || '').slice(0, 80), at: String(x.at || ''), to: +x.to || 0, e: String(x.e || '').slice(0, 8), x: x.x ? 1 : 0, m: x.m ? 1 : 0 })));
       if (bad >= 0) break;
     }
     try { localStorage.setItem(NLS, JSON.stringify(have)); } catch { /* אין מקום */ }
@@ -118,6 +118,17 @@
     if (hn) { const hl = await fetch(pub(`${trip}/h-${gid}/${hn}.json`) + '?x=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null); if (hl && Array.isArray(hl.hide)) { localStorage.setItem(HLS, JSON.stringify(hl.hide.map(Number))); localStorage.setItem(HLS + '-n', hn); } }
     return have;
   })().finally(() => { nBusy = null; }));
+  // תגובה או אימוג'י מחברי הטיול, נשמרים באותה תיקייה כמו של האורחים
+  async function postNote(rec) {
+    const { trip, gid } = await keys(), dir = `${trip}/c-${gid}`;
+    let n = await last(dir, seenNotes().length);
+    for (let i = 0; i < 6; i++, n++) {
+      const r = await put(`${dir}/${n + 1}.json`, JSON.stringify({ v: 1, m: 1, ...rec, at: new Date().toISOString() }), 'application/json');
+      if (r.ok) return n + 1;
+      if (r.status >= 500 || r.status === 401 || r.status === 403) return 0;
+    }
+    return 0;
+  }
   async function setHidden(k, hide) {
     const { trip, gid } = await keys(), dir = `${trip}/h-${gid}`, s = hiddenNotes();
     if (hide) s.add(k); else s.delete(k);
@@ -129,5 +140,5 @@
     }
     return false;
   }
-  window.tripGuest = { link, publish, visits, seenVisits, notes, seenNotes, hiddenNotes, setHidden };
+  window.tripGuest = { link, publish, visits, seenVisits, notes, seenNotes, hiddenNotes, setHidden, postNote };
 })();

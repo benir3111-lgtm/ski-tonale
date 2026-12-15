@@ -72,6 +72,16 @@
     .note__ph { flex: none; width: 56px; height: 56px; padding: 0; border-radius: 12px; overflow: hidden; background: var(--soft); }
     .note__ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .empty-n { color: var(--muted); margin-top: 14px; }
+    .note__m { font-style: normal; font-size: 13px; font-weight: 800; background: var(--sun); border-radius: 999px; padding: 1px 8px; margin-inline-start: 6px; }
+    .note__acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .note__a, .rx { min-height: 36px; padding: 0 12px; border-radius: 999px; background: var(--soft); font-size: 15px; font-weight: 700; color: var(--text); }
+    .rx { background: #fff; border: 1.5px solid var(--line); } .rx.on { border-color: var(--text); background: var(--sun); } .rx span { font-size: 14px; }
+    .emo { display: flex; gap: 4px; margin-top: 8px; padding: 6px; border-radius: 999px; background: var(--soft); width: max-content; max-width: 100%; }
+    .emo[hidden] { display: none; }
+    .emo button { width: 42px; height: 42px; border-radius: 50%; background: none; font-size: 24px; line-height: 1; }
+    .reply { margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: var(--bg); border-inline-start: 3px solid var(--sun); }
+    .reply p { margin-top: 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    [data-rslot] .cmf { margin-top: 10px; }
     .more { margin-top: 12px; padding: 10px 20px; border-radius: 999px; background: var(--soft); font-weight: 700; }
     .cmb { width: auto !important; border-radius: 999px !important; padding: 0 16px; gap: 6px; display: inline-flex !important; font-weight: 800; }
     .sheet { position: fixed; z-index: 10; inset: auto 0 0; max-height: 75vh; overflow: auto; background: var(--bg); color: var(--text); border-radius: 26px 26px 0 0; padding: 16px 16px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 40px rgb(0 0 0 / .4); max-width: 820px; margin: 0 auto; }
@@ -179,8 +189,18 @@
   const CDIR = ROOT + 'c-' + m[2] + '/', HDIR = ROOT + 'h-' + m[2] + '/', UPC = window.APP_CONFIG.supabaseUrl + '/storage/v1/object/ski-trip/' + m[1] + '/c-' + m[2] + '/';
   const parse = (k, d) => { try { return JSON.parse(get(k)) || d; } catch { return d; } };
   let notes = parse('guest-c', []), hidden = new Set(parse('guest-h', [])), wallN = 20, nBusy = false;
-  const clean = (x, k) => ({ k, vid: String(x.vid || '').slice(0, 40), name: String(x.name || '').slice(0, 30), text: String(x.text || '').slice(0, 400), on: String(x.on || '').slice(0, 80), at: String(x.at || '') });
-  const vis = () => notes.filter(x => x.text && !hidden.has(x.k));
+  // סוגי רשומות: הערה, תגובה להערה (to), ואימוג'י על הערה (to + e, ו-x=1 כשמבטלים)
+  const EMO = ['❤️', '😂', '👍', '😮', '👏', '🔥'];
+  const clean = (x, k) => { const to = +x.to || 0, e = EMO.includes(x.e) ? x.e : ''; return { k, vid: String(x.vid || '').slice(0, 40), name: String(x.name || '').slice(0, 30), text: String(x.text || '').slice(0, 400), on: String(x.on || '').slice(0, 80), at: String(x.at || ''), to, e, x: x.x ? 1 : 0, m: x.m ? 1 : 0, kind: to ? (e ? 'react' : 'reply') : 'note' }; };
+  if (notes.some(x => !x.kind)) notes = notes.map(x => x.kind ? x : { ...x, kind: 'note', to: 0, e: '', x: 0, m: 0 });
+  let pending = [];
+  const vis = () => notes.filter(x => x.kind === 'note' && x.text && !hidden.has(x.k));
+  const repliesOf = k => notes.filter(x => x.kind === 'reply' && x.to === k && x.text && !hidden.has(x.k));
+  function reactsOf(k) {
+    const st = new Map(EMO.map(e => [e, new Set()]));
+    for (const x of [...notes, ...pending]) if (x.kind === 'react' && x.to === k) { if (x.x) st.get(x.e).delete(x.vid); else st.get(x.e).add(x.vid); }
+    return st;
+  }
   const typing = () => { const a = document.activeElement; return a && a.tagName === 'TEXTAREA' && a.value.trim(); };
   async function loadNotes() {
     if (nBusy) return; nBusy = true;
@@ -199,20 +219,26 @@
     paintNotes();
   }
   const when = iso => { const d = new Date(iso); if (isNaN(d)) return ''; const t = d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }), dd = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / DAY); return dd === 0 ? `היום ${t}` : dd === 1 ? `אתמול ${t}` : `${d.getDate()}.${d.getMonth() + 1} ${t}`; };
-  const noteHtml = (x, ph) => { const i = ph ? list.findIndex(y => y.f === x.on) : -1, it = list[i];
-    return `<div class="note">${it && small(it) ? `<button class="note__ph" data-i="${i}" aria-label="פתיחת התמונה"><img src="${esc(small(it))}" alt="" loading="lazy"></button>` : ''}<div class="note__b"><b>${esc(x.name || 'אורח')}</b><small>${esc(when(x.at))}</small><p>${esc(x.text)}</p></div></div>`; };
-  function form(on) {
-    return `<form class="cmf" data-on="${esc(on)}"><textarea name="t" maxlength="400" rows="2" required placeholder="${on ? 'מה יש לכם להגיד על זה?' : 'כתבו משהו לחבר׳ה בטונלה: ברכה, הערה או צחוק'}"></textarea>${get(NAME) ? '' : '<input name="n" maxlength="30" placeholder="השם שלכם" autocomplete="name" required>'}<button>שליחה</button></form>`;
+  const who = x => `<b>${esc(x.name || 'אורח')}</b>${x.m ? '<em class="note__m">מהטיול</em>' : ''}<small>${esc(when(x.at))}</small>`;
+  const noteHtml = (x, ph) => { const i = ph ? list.findIndex(y => y.f === x.on) : -1, it = list[i], st = reactsOf(x.k), reps = repliesOf(x.k);
+    const chips = EMO.filter(e => st.get(e).size).map(e => `<button class="rx ${st.get(e).has(vid) ? 'on' : ''}" data-rx="${x.k}" data-e="${e}" aria-label="${e} ${st.get(e).size}">${e} <span>${st.get(e).size}</span></button>`).join('');
+    return `<div class="note">${it && small(it) ? `<button class="note__ph" data-i="${i}" aria-label="פתיחת התמונה"><img src="${esc(small(it))}" alt="" loading="lazy"></button>` : ''}<div class="note__b">${who(x)}<p>${esc(x.text)}</p>
+      <div class="note__acts">${chips}<button class="note__a" data-rxopen="${x.k}" aria-label="הוספת אימוג'י">+ אימוג'י</button><button class="note__a" data-reply="${x.k}">להגיב</button></div>
+      <div class="emo" data-emo="${x.k}" hidden>${EMO.map(e => `<button data-rx="${x.k}" data-e="${e}">${e}</button>`).join('')}</div>
+      ${reps.map(r => `<div class="reply">${who(r)}<p>${esc(r.text)}</p></div>`).join('')}
+      <div data-rslot="${x.k}"></div></div></div>`; };
+  function form(on, to) {
+    return `<form class="cmf" data-on="${esc(on)}" data-to="${to || ''}"><textarea name="t" maxlength="400" rows="2" required placeholder="${to ? 'התגובה שלכם' : on ? 'מה יש לכם להגיד על זה?' : 'כתבו משהו לחבר׳ה בטונלה: ברכה, הערה או צחוק'}"></textarea>${get(NAME) ? '' : '<input name="n" maxlength="30" placeholder="השם שלכם" autocomplete="name" required>'}<button>שליחה</button></form>`;
   }
   function paintNotes() {
-    const all = vis(), box = document.getElementById('notes'), c = document.getElementById('wallc');
-    if (box) box.innerHTML = all.length ? all.slice().reverse().slice(0, wallN).map(x => noteHtml(x, true)).join('') + (all.length > wallN ? '<button class="more" data-more>עוד הערות</button>' : '') : '<p class="empty-n">עוד אין הערות. תהיו הראשונים.</p>';
+    const all = vis(), box = document.getElementById('notes'), c = document.getElementById('wallc'), busy = typing();
+    if (box && !busy) box.innerHTML = all.length ? all.slice().reverse().slice(0, wallN).map(x => noteHtml(x, true)).join('') + (all.length > wallN ? '<button class="more" data-more>עוד הערות</button>' : '') : '<p class="empty-n">עוד אין הערות. תהיו הראשונים.</p>';
     if (c) c.textContent = all.length === 1 ? 'הערה אחת' : all.length ? `${all.length} הערות` : '';
     document.querySelectorAll('.t[data-i]').forEach(b => { const x = list[+b.dataset.i]; const k = x ? all.filter(v => v.on === x.f).length : 0; let sp = b.querySelector('.cmc'); if (!k) { if (sp) sp.remove(); return; } if (!sp) { sp = document.createElement('span'); sp.className = 'cmc'; b.appendChild(sp); } sp.textContent = k; });
     if (cur >= 0 && list[cur]) {
       const mine = all.filter(v => v.on === list[cur].f);
       document.getElementById('vcn').textContent = mine.length === 1 ? 'הערה אחת' : mine.length ? `${mine.length} הערות` : 'הערות';
-      if (!sheet.hidden) document.getElementById('sheetList').innerHTML = mine.map(x => noteHtml(x, false)).join('') || '<p class="empty-n">עוד אין הערות על התמונה הזו.</p>';
+      if (!sheet.hidden && !busy) document.getElementById('sheetList').innerHTML = mine.map(x => noteHtml(x, false)).join('') || '<p class="empty-n">עוד אין הערות על התמונה הזו.</p>';
     }
   }
   const sheet = document.getElementById('sheet');
@@ -223,10 +249,24 @@
     if (!text || !nm) return;
     if (f.n) { set(NAME, nm); note('name'); }
     const b = f.querySelector('button'); b.disabled = true; b.textContent = 'שולח…';
-    let ok = 0; try { ok = await writeNext(UPC, probe(CDIR), 'guest-cn', JSON.stringify({ v: 1, vid, name: nm, text, on: f.dataset.on || '', at: new Date().toISOString() })); } catch { /* אין קליטה */ }
+    let ok = 0; try { ok = await writeNext(UPC, probe(CDIR), 'guest-cn', JSON.stringify({ v: 1, vid, name: nm, text, on: f.dataset.on || '', to: +f.dataset.to || 0, at: new Date().toISOString() })); } catch { /* אין קליטה */ }
     if (!ok) { b.disabled = false; b.textContent = 'לא נשלח. לנסות שוב'; return; }
-    f.t.value = ''; if (f.n) f.n.remove(); b.disabled = false; b.textContent = 'שליחה';
+    f.t.value = ''; if (f.n) f.n.remove(); b.disabled = false; b.textContent = 'שליחה'; f.t.blur();
+    if (f.dataset.to) f.remove();
     await loadNotes();
+  });
+  // אימוג'י: לחיצה מוסיפה, לחיצה נוספת על אותו אימוג'י מבטלת
+  async function react(k, e) {
+    const mine = reactsOf(k).get(e).has(vid), rec = { v: 1, vid, name: get(NAME) || '', to: k, e, x: mine ? 1 : 0, at: new Date().toISOString() };
+    pending.push({ ...clean(rec, 0) }); paintNotes();
+    try { await writeNext(UPC, probe(CDIR), 'guest-cn', JSON.stringify(rec)); } catch { /* אין קליטה */ }
+    await loadNotes(); pending = []; paintNotes();
+  }
+  document.addEventListener('click', e => {
+    const rx = e.target.closest('[data-rx]'), ro = e.target.closest('[data-rxopen]'), rp = e.target.closest('[data-reply]');
+    if (rx) { const p = rx.closest('.emo'); if (p) p.hidden = true; react(+rx.dataset.rx, rx.dataset.e); }
+    else if (ro) { const p = ro.closest('.note__b').querySelector('.emo'); p.hidden = !p.hidden; }
+    else if (rp) { const slot = rp.closest('.note__b').querySelector('[data-rslot]'); if (slot.firstChild) { slot.innerHTML = ''; return; } slot.innerHTML = form('', rp.dataset.reply); slot.querySelector('textarea').focus(); }
   });
   // כניסה נספרת פעם בחצי שעה לכל היותר, גם אם מרעננים
   const visit = async () => { if (Date.now() - +(get('guest-vat') || 0) < 30 * 60e3) return; set('guest-vat', Date.now()); if (!await note('visit')) set('guest-vat', 0); };

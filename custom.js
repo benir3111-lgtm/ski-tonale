@@ -1421,15 +1421,22 @@
   });
 
   // הערות וצחוקים מהאורחים
-  function gnotesCount() { try { const h = new Set(JSON.parse(localStorage.getItem('ski-ghide')) || []); return (JSON.parse(localStorage.getItem('ski-gnotes')) || []).filter(x => x.text && !h.has(x.k)).length; } catch { return 0; } }
-  let gnErr = false, gnBusy = 0;
+  function gnotesCount() { try { const h = new Set(JSON.parse(localStorage.getItem('ski-ghide')) || []); return (JSON.parse(localStorage.getItem('ski-gnotes')) || []).filter(x => x.text && !x.to && !h.has(x.k)).length; } catch { return 0; } }
+  let gnErr = false, gnBusy = 0, gnPending = [];
   function gnBody(h) {
-    const all = lsArr('ski-gnotes').filter(x => x.text), hid = new Set(lsArr('ski-ghide'));
+    const raw = lsArr('ski-gnotes'), all = raw.filter(x => x.text && !x.to), hid = new Set(lsArr('ski-ghide')), myVid = 'm-' + (h.me() || '');
+    const EMO = ['❤️', '😂', '👍', '😮', '👏', '🔥'];
+    const reacts = k => { const st = new Map(EMO.map(e => [e, new Set()])); for (const x of [...raw, ...gnPending]) if (x.to === k && x.e && st.has(x.e)) { if (x.x) st.get(x.e).delete(x.vid); else st.get(x.e).add(x.vid); } return st; };
+    const extra = x => { const st = reacts(x.k), reps = raw.filter(r => r.to === x.k && !r.e && r.text);
+      return `<span class="gnote__acts">${EMO.map(e => `<button class="gnrx ${st.get(e).has(myVid) ? 'on' : ''}" data-gnrx="${x.k}" data-e="${e}">${e}${st.get(e).size ? ` <b>${st.get(e).size}</b>` : ''}</button>`).join('')}</span>
+        ${reps.map(r => `<span class="gnote__rep ${hid.has(r.k) ? 'gnote--off' : ''}"><b>${h.esc(r.name || 'אורח')}${r.m ? ' · מהטיול' : ''}</b> ${h.esc(r.text)} <button class="gnote__mini" data-gnhide="${r.k}" data-off="${hid.has(r.k) ? 1 : 0}">${hid.has(r.k) ? 'להחזיר' : 'הסתרה'}</button></span>`).join('')}
+        <form class="gnote__form" data-gnreply="${x.k}"><input name="t" maxlength="400" placeholder="תגובה ל${h.esc(x.name || 'אורח')}" autocomplete="off"><button class="btn btn--primary btn--sm">שליחה</button></form>`; };
     if (!all.length) return `<div class="empty card"><b>עוד אין הערות</b><p class="muted">${gnErr ? 'אין חיבור כרגע. ננסה שוב בעוד רגע.' : 'כשאורח יכתוב משהו בדף האורחים, זה יופיע כאן.'}</p></div>`;
     const mem = h.rows.memories || [];
     return `<div class="list">${all.slice().reverse().map(x => { const m = x.on && mem.find(r => String(r.media || '').endsWith('/' + x.on)), off = hid.has(x.k);
       return `<div class="item gnote ${off ? 'gnote--off' : ''}">${m ? `<a class="item__av" href="#/t/memories/${h.esc(m.id)}">${h.isVideo(m.media) ? h.icon('video') : `<img src="${h.esc(m.media)}" alt="" loading="lazy">`}</a>` : `<span class="item__av">${h.esc([...(x.name || 'א')][0])}</span>`}
-        <span class="item__main"><b>${h.esc(x.name || 'אורח')}</b><small>${h.esc(when(h, x.at))}${x.on ? ' · על תמונה' : ''}${off ? ' · מוסתר מהאורחים' : ''}</small><span class="gnote__t">${h.esc(x.text)}</span></span>
+        <span class="gnote__who"><b>${h.esc(x.name || 'אורח')}</b><small>${h.esc(when(h, x.at))}${x.on ? ' · על תמונה' : ''}${off ? ' · מוסתר מהאורחים' : ''}</small></span>
+        <span class="item__main"><span class="gnote__t">${h.esc(x.text)}</span>${extra(x)}</span>
         <button class="btn btn--ghost btn--sm" data-gnhide="${x.k}" data-off="${off ? 1 : 0}" ${gnBusy === x.k ? 'disabled' : ''}>${off ? 'להחזיר' : 'הסתרה'}</button></div>`; }).join('')}</div>`;
   }
   const gnPaint = () => { const el = document.querySelector('[data-gnotes]'); if (el) el.innerHTML = gnBody(h0); };
@@ -1444,7 +1451,22 @@
     const ok = await window.tripGuest.setHidden(gnBusy, b.dataset.off !== '1').catch(() => false);
     gnBusy = 0; gnPaint(); h0.toast(ok ? (b.dataset.off === '1' ? 'ההערה חזרה לדף האורחים' : 'ההערה הוסתרה מהאורחים') : 'לא הצלחתי. בדקו את החיבור');
   });
-  setInterval(() => { if (document.visibilityState === 'visible' && location.hash.startsWith('#/x/gnotes')) gnLoad(); }, 30e3);
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-gnrx]'); if (!b || !window.tripGuest) return;
+    const k = +b.dataset.gnrx, ev = b.dataset.e, me = h0.me() || 'מהטיול', on = b.classList.contains('on');
+    const rec = { vid: 'm-' + (h0.me() || ''), name: me, to: k, e: ev, x: on ? 1 : 0 };
+    gnPending.push(rec); gnPaint();
+    await window.tripGuest.postNote(rec).catch(() => 0); await gnLoad(); gnPending = []; gnPaint();
+  });
+  document.addEventListener('submit', async e => {
+    const f = e.target.closest('[data-gnreply]'); if (!f || !window.tripGuest) return; e.preventDefault();
+    const text = f.t.value.trim().slice(0, 400); if (!text) return;
+    const b = f.querySelector('button'); b.disabled = true; b.textContent = 'שולח…';
+    const ok = await window.tripGuest.postNote({ vid: 'm-' + (h0.me() || ''), name: h0.me() || 'מהטיול', to: +f.dataset.gnreply, text }).catch(() => 0);
+    if (!ok) { b.disabled = false; b.textContent = 'לא נשלח'; return; }
+    f.t.value = ''; f.t.blur(); await gnLoad(); h0.toast('התגובה נשלחה, והאורחים יראו אותה');
+  });
+  setInterval(() => { const a = document.activeElement; if (document.visibilityState === 'visible' && location.hash.startsWith('#/x/gnotes') && !(a && a.closest && a.closest('[data-gnreply]') && a.value)) gnLoad(); }, 30e3);
   setTimeout(() => { if (window.tripGuest) window.tripGuest.notes().catch(() => {}); }, 14000);
 
   L.view('chat', (params, h) => {

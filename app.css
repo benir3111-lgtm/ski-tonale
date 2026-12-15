@@ -801,3 +801,17 @@ a.slope { color: inherit; text-decoration: none; }
 .ig__ok { width: 100%; margin-top: 18px; justify-content: center; }
 .gv__b--t { gap: 6px; display: inline-flex; align-items: center; }
 .gv__b--t svg { width: 18px; height: 18px; }
+.gnote__acts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.gnrx { min-width: 40px; height: 34px; padding: 0 8px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 17px; cursor: pointer; color: var(--text); }
+.gnrx b { font-size: 13px; } .gnrx.on { border-color: var(--text); background: var(--accent); }
+.gnote__rep { display: block; margin-top: 8px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); font-size: 15px; white-space: normal; }
+.gnote__mini { background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; padding: 2px 4px; }
+.gnote__form { display: flex; gap: 6px; margin-top: 10px; }
+.gnote__form input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); }
+.gnote { flex-wrap: wrap; }
+.gnote > .item__main { order: 3; flex: 1 0 100%; }
+.gnote > .btn { margin-inline-start: auto; }
+.gnrx { white-space: nowrap; }
+.gnote__who { flex: 1; min-width: 0; display: grid; }
+.gnote__who b { font-size: 16px; } .gnote__who small { color: var(--muted); font-size: 13.5px; }
+.gnote .gnrx b { display: inline; font-size: 13px; }
