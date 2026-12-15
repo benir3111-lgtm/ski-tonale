@@ -201,7 +201,7 @@
     for (const x of [...notes, ...pending]) if (x.kind === 'react' && x.to === k) { if (x.x) st.get(x.e).delete(x.vid); else st.get(x.e).add(x.vid); }
     return st;
   }
-  const typing = () => { const a = document.activeElement; return a && a.tagName === 'TEXTAREA' && a.value.trim(); };
+  const typing = () => [...document.querySelectorAll('.cmf textarea')].some(t => t.value.trim()) || (document.activeElement && document.activeElement.closest && document.activeElement.closest('[data-rslot]'));
   async function loadNotes() {
     if (nBusy) return; nBusy = true;
     try {
@@ -246,7 +246,7 @@
   document.addEventListener('submit', async e => {
     const f = e.target.closest('.cmf'); if (!f) return; e.preventDefault();
     const text = f.t.value.trim().slice(0, 400), nm = f.n ? f.n.value.trim().slice(0, 30) : get(NAME);
-    if (!text || !nm) return;
+    if (!text || !nm) { (text ? f.n : f.t).focus(); return; }
     if (f.n) { set(NAME, nm); note('name'); }
     const b = f.querySelector('button'); b.disabled = true; b.textContent = 'שולח…';
     let ok = 0; try { ok = await writeNext(UPC, probe(CDIR), 'guest-cn', JSON.stringify({ v: 1, vid, name: nm, text, on: f.dataset.on || '', to: +f.dataset.to || 0, at: new Date().toISOString() })); } catch { /* אין קליטה */ }
@@ -262,6 +262,8 @@
     try { await writeNext(UPC, probe(CDIR), 'guest-cn', JSON.stringify(rec)); } catch { /* אין קליטה */ }
     await loadNotes(); pending = []; paintNotes();
   }
+  // באייפון: לחיצה על "שליחה" לא סוגרת קודם את המקלדת, כדי שהלחיצה לא תלך לאיבוד
+  document.addEventListener('pointerdown', e => { if (e.target.closest('.cmf button')) e.preventDefault(); });
   document.addEventListener('click', e => {
     const rx = e.target.closest('[data-rx]'), ro = e.target.closest('[data-rxopen]'), rp = e.target.closest('[data-reply]');
     if (rx) { const p = rx.closest('.emo'); if (p) p.hidden = true; react(+rx.dataset.rx, rx.dataset.e); }
