@@ -1,0 +1,66 @@
+# שולח התראה לטלפונים של החברים כשאורח כותב הערה או תגובה בדף האורחים.
+# בודק פעם בדקה אם נוסף קובץ הערה חדש בענן. הקוד הסודי של הטיול שמור בסודות של המאגר (TRIP_SECRET), לא בקוד.
+# כל ריצה נשארת כמעט 6 שעות, והריצה הבאה מחכה בתור, כך שתמיד יש אחת פעילה. פועל עד 24 בדצמבר 2026.
+name: guest-notes
+on:
+  schedule:
+    - cron: '3 */5 15-24 12 *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: guest-notes
+  cancel-in-progress: false
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: watch guest notes
+        env:
+          TOKEN: ${{ github.token }}
+          TRIP_SECRET: ${{ secrets.TRIP_SECRET }}
+        run: |
+          if [ -z "$TRIP_SECRET" ] || [ "$(date -u +%Y%m%d)" -gt 20261224 ]; then echo "off"; exit 0; fi
+          cat > watch.js <<'JS'
+          const crypto = require("crypto"), fs = require("fs");
+          const S = process.env.TRIP_SECRET, sha = s => crypto.createHash("sha256").update(s).digest("hex");
+          const trip = sha(S).slice(0, 32), gid = sha(S + "|guest|1").slice(0, 20);
+          const clip = (s, n) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
+          (async () => {
+            const cfg = await (await fetch(`https://raw.githubusercontent.com/${process.env.GITHUB_REPOSITORY}/main/config.js?t=${Date.now()}`)).text();
+            const url = cfg.match(/supabaseUrl:\s*'([^']+)'/)[1], key = cfg.match(/supabaseKey:\s*'([^']+)'/)[1];
+            const dir = `${url}/storage/v1/object/public/ski-trip/${trip}/c-${gid}/`;
+            const has = async i => (await fetch(`${dir}${i}.json?x=${Date.now()}`, { method: "HEAD" })).ok;
+            let n = +fs.readFileSync("state/n", "utf8").trim() || 0;
+            if (n < 0) { // פעם ראשונה: מתחילים מההערה האחרונה שכבר קיימת, בלי להתריע על ישנות
+              n = 0; let s = 1; while (await has(n + s)) { n += s; s *= 2; }
+              for (let hi = n + s; hi - n > 1;) { const m = (n + hi) >> 1; if (await has(m)) n = m; else hi = m; }
+              fs.writeFileSync("state/changed", "1");
+            }
+            let changed = false;
+            while (await has(n + 1)) {
+              n++; changed = true;
+              const x = await (await fetch(`${dir}${n}.json`)).json().catch(() => null);
+              if (!x || x.e || !clip(x.text, 1)) continue; // אימוג'י לא שולחים, רק הערות ותגובות
+              const name = clip(x.name, 30) || "אורח", text = clip(x.text, 160);
+              const title = x.to ? `${name} הגיב להערה` : x.on ? `${name} כתב הערה על תמונה` : `${name} כתב הערה לטיול`;
+              const r = await fetch(`${url}/functions/v1/ski-notify`, { method: "POST", headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" },
+                body: JSON.stringify({ secret: S, title, body: text, url: "./#/x/gnotes", tag: "gnote-" + n, by: x.m ? name : "" }) });
+              console.log("note", n, r.status);
+            }
+            fs.writeFileSync("state/n", String(n));
+            if (changed) fs.writeFileSync("state/changed", "1");
+          })().catch(e => { console.log("error", e.message); process.exit(0); });
+          JS
+          mkdir -p state
+          curl -sf "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/notes-state/n?t=$(date +%s)" -o state/n || echo -1 > state/n
+          save() {
+            [ -f state/changed ] || return 0
+            rm -f state/changed
+            (cd state && rm -rf .git && git init -q -b notes-state && git add n \
+              && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "guest notes state" \
+              && git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" notes-state) || echo "state not saved"
+          }
+          END=$(( $(date +%s) + 345 * 60 ))
+          while [ $(date +%s) -lt $END ]; do node watch.js; save; sleep 60; done
