@@ -761,7 +761,15 @@
   }
   function screen(html) { root.innerHTML = `<div class="login"><div class="card login-card">${html}</div></div>`; }
   function renderNoKey() {
-    screen(`<h1>${esc(BP.name)}</h1><p class="muted">כדי להיכנס צריך את הקישור של הטיול. בקשו אותו בקבוצת הוואטסאפ ולחצו עליו.</p>`);
+    screen(`<h1>${esc(BP.name)}</h1><p class="muted">כדי להיכנס צריך את הקישור של הטיול. בקשו אותו בקבוצת הוואטסאפ ולחצו עליו.</p>
+      <form class="paste" data-paste><label for="paste-u"><b>או הדביקו כאן את הקישור</b></label><input id="paste-u" name="u" inputmode="url" autocomplete="off" placeholder="הקישור של הטיול">
+        <div class="btn-row"><button type="button" class="btn btn--ghost" data-paste-clip>הדבקה</button><button class="btn btn--primary">כניסה</button></div>
+        <p class="muted" data-paste-err hidden>זה לא נראה כמו הקישור של הטיול. העתיקו אותו שוב מהוואטסאפ.</p></form>`);
+    // אחרי התקנה במסך הבית באייפון, האפליקציה נפתחת בלי הכניסה של Safari. כאן מדביקים את הקישור פעם אחת
+    const f = root.querySelector('[data-paste]');
+    const tryKey = v => { const k = String(v || '').match(/[#&]k=([A-Za-z0-9_-]{16,})/); if (!k) { f.querySelector('[data-paste-err]').hidden = false; return; } lsSet(KEY_STORE, k[1]); start(); };
+    f.addEventListener('submit', e => { e.preventDefault(); tryKey(f.u.value); });
+    f.querySelector('[data-paste-clip]').addEventListener('click', async () => { try { f.u.value = await navigator.clipboard.readText(); tryKey(f.u.value); } catch { f.u.focus(); } });
   }
   function renderWho(next) {
     screen(`<h1>${esc(BP.name)}</h1><p class="muted">מי אתה?</p><div class="who">${PEOPLE.map(p => `<button class="btn btn--primary" data-who="${esc(p)}">${esc(p)}</button>`).join('')}</div>`);
@@ -849,6 +857,13 @@
     const m = document.createElement('link');
     m.rel = 'manifest';
     m.href = 'manifest.webmanifest';
+    // באייפון: כתובת הפתיחה של האייקון כוללת את הקישור הסודי, כדי שהאפליקציה תיפתח מחוברת
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const key = (location.hash.match(/[#&]k=([A-Za-z0-9_-]{16,})/) || [])[1] || lsGet(KEY_STORE);
+    if (ios && key) {
+      const base = new URL('./', location.href).href;
+      m.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify({ name: 'טונלה 2026', short_name: 'טונלה', lang: 'he', dir: 'rtl', start_url: base + 'index.html#k=' + key, scope: base, display: 'standalone', background_color: '#FFF9EF', theme_color: '#FFF9EF', icons: [{ src: base + 'icon-512.png', sizes: '512x512', type: 'image/png' }] }));
+    }
     document.head.append(m);
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   }

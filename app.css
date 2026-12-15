@@ -776,3 +776,26 @@ a.slope { color: inherit; text-decoration: none; }
 .show__seek input { flex: 1; accent-color: #F9B914; height: 28px; }
 .show__seek button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgb(0 0 0 / .45); color: #fff; font-size: 16px; cursor: pointer; }
 .show__stage video ~ .show__meta { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
+.install-card { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 14px; border: 2px solid var(--text); }
+.install-card__ic img { width: 52px; height: 52px; border-radius: 13px; display: block; }
+.install-card__t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.install-card__t b { font-family: var(--font-head); font-size: 18px; line-height: 1.2; }
+.install-card__t small { color: var(--muted); font-size: 14px; }
+.install-card__b { display: grid; gap: 4px; justify-items: center; flex: none; }
+.install-card__later { background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; padding: 4px; cursor: pointer; }
+.paste { display: grid; gap: 10px; margin-top: 18px; text-align: start; }
+.paste input { font: inherit; font-size: 16px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); direction: ltr; }
+.paste .btn-row { margin: 0; }
+.ig { position: fixed; inset: 0; z-index: 120; background: rgb(10 12 18 / .55); display: grid; align-items: end; padding: 12px; }
+.ig__card { max-width: 520px; width: 100%; margin: 0 auto; padding: 20px; max-height: 88vh; overflow: auto; }
+.ig__head { display: flex; align-items: center; gap: 12px; }
+.ig__head img { width: 56px; height: 56px; border-radius: 14px; }
+.ig__head b { display: block; font-family: var(--font-head); font-size: 22px; line-height: 1.15; }
+.ig__head small { color: var(--muted); }
+.ig__steps { margin: 18px 0 0; padding-inline-start: 24px; display: grid; gap: 14px; font-size: 16px; }
+.ig__steps small { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
+.ig__ic { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--surface-2); color: #0A84FF; vertical-align: middle; margin-inline-start: 4px; }
+.ig__ic svg { width: 22px; height: 22px; }
+.ig__ic--s { width: 26px; height: 26px; } .ig__ic--s svg { width: 16px; height: 16px; }
+.ig__note { margin: 16px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); font-size: 15px; }
+.ig__ok { width: 100%; margin-top: 18px; justify-content: center; }

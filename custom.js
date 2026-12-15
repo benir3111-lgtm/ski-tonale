@@ -202,6 +202,49 @@
   }
 
   // ---------- בית ----------
+  // ---------- הורדת האפליקציה למסך הבית ----------
+  const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || /[?&]ios=1/.test(location.search); // ios=1: תצוגה לבדיקה
+  const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let installEvt = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (location.hash === '#/' || location.hash === '') h0.render(); });
+  window.addEventListener('appinstalled', () => { installEvt = null; h0.render(); });
+  function installCard() {
+    if (STANDALONE || !(IOS || installEvt)) return '';
+    try { if (Date.now() - +(localStorage.getItem('ski-install-later') || 0) < 2 * DAY) return ''; } catch { /* אין גישה */ }
+    return `<section class="card install-card"><span class="install-card__ic"><img src="apple-touch-icon.png" alt=""></span><span class="install-card__t"><b>הורדת האפליקציה ל${IOS ? 'אייפון' : 'טלפון'}</b><small>אייקון במסך הבית, נפתח במסך מלא ומקבל התראות</small></span>
+      <span class="install-card__b"><button class="btn btn--primary btn--sm" data-install>להורדה</button><button class="install-card__later" data-install-later>לא עכשיו</button></span></section>`;
+  }
+  const SHARE_I = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+  const ADD_I = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+  const MORE_I = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+  async function installGuide() {
+    // מעתיקים את הקישור, למקרה שהאייפון יבקש אותו בפתיחה הראשונה מהאייקון
+    let copied = false;
+    if (h0.secret) try { await navigator.clipboard.writeText(location.href.split('#')[0].split('?')[0] + '#k=' + h0.secret); copied = true; } catch { /* בלי הרשאה */ }
+    const safari = !/CriOS|FxiOS|EdgiOS|GSA\//.test(navigator.userAgent);
+    const el = document.createElement('div');
+    el.className = 'ig'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'הורדת האפליקציה');
+    el.innerHTML = `<div class="ig__card card">
+      <div class="ig__head"><img src="apple-touch-icon.png" alt=""><div><b>הורדת האפליקציה לאייפון</b><small>לוקח חצי דקה, פעם אחת</small></div></div>
+      <ol class="ig__steps">
+        ${safari ? '' : '<li><b>פותחים את הקישור ב-Safari.</b> מהדפדפן הזה זה לא תמיד עובד.</li>'}
+        <li><b>לוחצים על כפתור השיתוף</b> <span class="ig__ic">${SHARE_I}</span><small>בשורה של הדפדפן. אם לא רואים אותו, לוחצים קודם על שלוש הנקודות <span class="ig__ic ig__ic--s">${MORE_I}</span></small></li>
+        <li><b>בוחרים "הוספה למסך הבית"</b> <span class="ig__ic">${ADD_I}</span><small>אם הוא לא מופיע, גוללים קצת למטה ברשימה</small></li>
+        <li><b>לוחצים "הוסף"</b> למעלה.<small>האייקון של טונלה יופיע במסך הבית. מעכשיו נכנסים משם.</small></li>
+      </ol>
+      ${copied ? '<p class="ig__note">אם בפתיחה הראשונה מהאייקון מבקשים קישור: הוא כבר הועתק. לוחצים "הדבקה" ואז "כניסה".</p>' : ''}
+      <button class="btn btn--primary ig__ok" data-ig-x>הבנתי</button></div>`;
+    document.body.append(el);
+    el.addEventListener('click', e => { if (e.target === el || e.target.closest('[data-ig-x]')) el.remove(); });
+    el.querySelector('[data-ig-x]').focus();
+  }
+  document.addEventListener('click', async e => {
+    if (e.target.closest('[data-install-later]')) { try { localStorage.setItem('ski-install-later', Date.now()); } catch { /* אין גישה */ } h0.render(); return; }
+    if (!e.target.closest('[data-install]')) return;
+    if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => null); if (r && r.outcome === 'accepted') installEvt = null; h0.render(); return; }
+    installGuide();
+  });
+
   L.view('home', (params, h) => {
     const st = tripState(h.trip);
     const me = h.me();
@@ -234,6 +277,7 @@
         <div class="hero-trip__big"><b>${h.esc(st.big)}</b><span>${h.esc(st.label)}</span></div>
         <p class="hero-trip__who">${h.people.map(p => `<span class="${p === me ? 'on' : ''}">${h.esc(p)}</span>`).join('')}</p>
       </section>
+      ${installCard()}
       <a class="search search--link" href="#/x/search">${h.icon('search')}<span>חיפוש בכל האפליקציה</span></a>
       <div class="kpis">
         <a class="kpi" href="#/x/balance"><b class="ltr ${mine.tone === 'owe' ? 'neg' : mine.tone === 'get' ? 'pos' : ''}">${h.esc(mine.short || '—')}</b><span>המצב שלי בחשבון</span></a>
