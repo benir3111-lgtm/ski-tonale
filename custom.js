@@ -1203,6 +1203,27 @@
     if (!s || s.dataset.on) return; s.dataset.on = 1;
     s.innerHTML = h0.isVideo(m.media) ? `<video src="${h0.esc(m.media)}#t=0.1" controls playsinline preload="metadata"></video>` : `<img src="${h0.esc(m.media)}" alt="${h0.esc(m.caption || '')}" draggable="false">`;
   }
+
+  // שמירת תמונה או סרטון לטלפון. באייפון ובאנדרואיד נפתח חלון השיתוף, ושם בוחרים "שמירת תמונה" או "שמירת סרטון".
+  // את התמונה מכינים מראש כשהיא נפתחת, כי הטלפון מאפשר לפתוח את חלון השיתוף רק מיד אחרי הלחיצה.
+  const saveCache = new Map();
+  const saveFile = (url, name, vid) => {
+    if (!saveCache.has(url)) {
+      if (saveCache.size > 6) saveCache.delete(saveCache.keys().next().value);
+      saveCache.set(url, fetch(url).then(r => { if (!r.ok) throw new Error(); return r.blob(); }).then(b => new File([b], name, { type: b.type || (vid ? 'video/mp4' : 'image/jpeg') })).catch(e => { saveCache.delete(url); throw e; }));
+    }
+    return saveCache.get(url);
+  };
+  async function saveMedia(btn, url, name, vid) {
+    const label = t => { const s = btn.querySelector('span'); if (s) s.textContent = t; };
+    const p = saveFile(url, name, vid);
+    const file = await Promise.race([p, new Promise(r => setTimeout(() => r(null), 80))]).catch(() => null);
+    if (!file) { btn.disabled = true; label('מכין…'); try { await p; label('לשמור עכשיו'); } catch { label('לא הצליח'); } btn.disabled = false; return; }
+    const touch = matchMedia('(pointer: coarse)').matches;
+    if (touch && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); label('שמירה'); } catch { /* בוטל */ } return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 15000); label('נשמר');
+  }
   function gvAt(i) {
     if (!gv) return; i = Math.max(0, Math.min(gv.items.length - 1, i));
     const was = gv.i; gv.i = i; const m = gv.items[i];
@@ -1211,7 +1232,8 @@
     gv.el.querySelector('.gv__n').textContent = `${i + 1} / ${gv.items.length}`;
     gv.el.querySelector('.gv__cap').innerHTML = `${m.caption ? `<b>${h0.esc(m.caption)}</b>` : ''}<small>${h0.esc([m.by ? 'צילם ' + m.by : '', h0.relDay(m.at || m.created_at)].filter(Boolean).join(' · '))}</small>`;
     gv.el.querySelector('[data-gv-info]').href = `#/t/memories/${encodeURIComponent(m.id)}`;
-    gv.el.querySelector('[data-gv-save]').href = m.media;
+    const sb = gv.el.querySelector('[data-gv-save] span'); if (sb) sb.textContent = 'שמירה';
+    if (!h0.isVideo(m.media)) saveFile(m.media, String(m.media).split('/').pop().split('?')[0], false).catch(() => {});
     gv.el.querySelector('[data-gv-prev]').disabled = !i; gv.el.querySelector('[data-gv-next]').disabled = i === gv.items.length - 1;
   }
   const gvGo = i => { const s = gv && gv.el.querySelector(`[data-gv="${Math.max(0, Math.min(gv.items.length - 1, i))}"]`); if (s) s.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); };
@@ -1219,7 +1241,7 @@
     gvClose(true);
     const el = document.createElement('div');
     el.className = 'gv'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'צפייה בתמונות');
-    el.innerHTML = `<header class="gv__top"><button class="gv__b" data-gv-x aria-label="סגירה">${SVGX}</button><span class="gv__n ltr"></span><span class="gv__acts"><a class="gv__b gv__b--t" data-gv-save target="_blank" rel="noopener" download aria-label="שמירה לטלפון">${h0.icon('download')}</a><a class="gv__b gv__b--t" data-gv-info>פרטים</a></span></header>
+    el.innerHTML = `<header class="gv__top"><button class="gv__b" data-gv-x aria-label="סגירה">${SVGX}</button><span class="gv__n ltr"></span><span class="gv__acts"><button class="gv__b gv__b--t" data-gv-save aria-label="שמירה לטלפון">${h0.icon('download')}<span>שמירה</span></button><a class="gv__b gv__b--t" data-gv-info>פרטים</a></span></header>
       <div class="gv__track" dir="rtl">${items.map((m, i) => `<div class="gv__s" data-gv="${i}"></div>`).join('')}</div>
       <footer class="gv__bot"><button class="gv__b" data-gv-prev aria-label="הקודמת"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><div class="gv__cap"></div><button class="gv__b" data-gv-next aria-label="הבאה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button></footer>`;
     document.body.append(el); document.body.style.overflow = 'hidden';
@@ -1235,6 +1257,7 @@
       else if (e.target.closest('[data-gv-prev]')) gvGo(gv.i - 1);
       else if (e.target.closest('[data-gv-next]')) gvGo(gv.i + 1);
       else if (e.target.closest('[data-gv-info]')) gvClose(true);
+      else if (e.target.closest('[data-gv-save]')) { const m = gv.items[gv.i]; saveMedia(e.target.closest('[data-gv-save]'), m.media, String(m.media).split('/').pop().split('?')[0], h0.isVideo(m.media)); }
     });
     el.querySelector('[data-gv-x]').focus();
   }

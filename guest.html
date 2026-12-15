@@ -95,7 +95,7 @@
 <main id="app"><div class="msg"><h2>טוען את התמונות</h2><p>עוד רגע.</p></div></main>
 <form class="ask" id="ask" hidden><b>מי נכנס?</b><p>כתבו את השם שלכם, כדי שחברי הטיול יידעו שביקרתם.</p><div><input name="n" maxlength="30" placeholder="השם שלכם" autocomplete="name" enterkeyhint="done" required><button>שמירה</button></div><button type="button" data-skip>לא עכשיו</button></form>
 <div class="view" id="view" role="dialog" aria-modal="true" aria-label="תצוגה מוגדלת">
-  <header><button data-x aria-label="סגירה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="cmb" data-cm aria-label="הערות על התמונה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span id="vcn">הערות</span></button><span id="vn" dir="ltr"></span></header>
+  <header><button data-x aria-label="סגירה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="cmb" data-cm aria-label="הערות על התמונה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span id="vcn">הערות</span></button><button class="cmb" data-dl aria-label="שמירה לטלפון"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>שמירה</span></button><span id="vn" dir="ltr"></span></header>
   <div class="stage" id="stage"></div>
   <div class="sheet" id="sheet" hidden><div class="sheet__h"><b>הערות על התמונה</b><button data-cmx aria-label="סגירת ההערות"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="sheetList" class="notes"></div><div id="sheetForm"></div></div>
   <nav><button data-go="-1" aria-label="הקודם"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><span id="vc"></span><button data-go="1" aria-label="הבא"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button></nav>
@@ -237,12 +237,35 @@
   }
   ask.addEventListener('submit', e => { e.preventDefault(); const v = ask.n.value.trim().slice(0, 30); if (!v) return; set(NAME, v); ask.hidden = true; note('name'); if (feed) { const y = scrollY; draw(); scrollTo(0, y); } });
   ask.querySelector('[data-skip]').addEventListener('click', () => { set('guest-skip', Date.now()); ask.hidden = true; });
+
+  // שמירת תמונה או סרטון לטלפון. באייפון ובאנדרואיד נפתח חלון השיתוף, ושם בוחרים "שמירת תמונה" או "שמירת סרטון".
+  // את התמונה מכינים מראש כשהיא נפתחת, כי הטלפון מאפשר לפתוח את חלון השיתוף רק מיד אחרי הלחיצה.
+  const saveCache = new Map();
+  const saveFile = (url, name, vid) => {
+    if (!saveCache.has(url)) {
+      if (saveCache.size > 6) saveCache.delete(saveCache.keys().next().value);
+      saveCache.set(url, fetch(url).then(r => { if (!r.ok) throw new Error(); return r.blob(); }).then(b => new File([b], name, { type: b.type || (vid ? 'video/mp4' : 'image/jpeg') })).catch(e => { saveCache.delete(url); throw e; }));
+    }
+    return saveCache.get(url);
+  };
+  async function saveMedia(btn, url, name, vid) {
+    const label = t => { const s = btn.querySelector('span'); if (s) s.textContent = t; };
+    const p = saveFile(url, name, vid);
+    const file = await Promise.race([p, new Promise(r => setTimeout(() => r(null), 80))]).catch(() => null);
+    if (!file) { btn.disabled = true; label('מכין…'); try { await p; label('לשמור עכשיו'); } catch { label('לא הצליח'); } btn.disabled = false; return; }
+    const touch = matchMedia('(pointer: coarse)').matches;
+    if (touch && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); label('שמירה'); } catch { /* בוטל */ } return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 15000); label('נשמר');
+  }
   function show(i) {
     if (i < 0 || i >= list.length) return;
     cur = i; const x = list[i], u = esc(ROOT + x.f);
     stage.innerHTML = isV(x) ? `<video src="${u}" ${x.t ? `poster="${esc(small(x))}"` : ''} controls autoplay playsinline></video>` : `${x.t ? `<img src="${esc(small(x))}" alt="">` : ''}<img src="${u}" alt="${esc(x.c)}">`;
     document.getElementById('vn').textContent = `${i + 1} / ${list.length}`; document.getElementById('vc').textContent = x.c || '';
     if (!sheet.hidden) openSheet(); else paintNotes();
+    const db = view.querySelector('[data-dl] span'); if (db) db.textContent = 'שמירה';
+    if (!isV(x)) saveFile(ROOT + x.f, x.f, false).catch(() => {});
     view.querySelector('[data-go="-1"]').disabled = !i; view.querySelector('[data-go="1"]').disabled = i === list.length - 1;
     if (!view.classList.contains('on')) { view.classList.add('on'); document.body.style.overflow = 'hidden'; history.pushState({ v: 1 }, ''); view.querySelector('[data-x]').focus(); }
   }
@@ -250,7 +273,7 @@
   addEventListener('popstate', () => { if (view.classList.contains('on')) hide(); });
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-i]'), g = e.target.closest('[data-go]');
-    if (t) show(+t.dataset.i); else if (g) show(cur + +g.dataset.go); else if (e.target.closest('[data-x]')) history.back(); else if (e.target.closest('[data-retry]')) load(true); else if (e.target.closest('[data-rename]')) askName(true); else if (e.target.closest('[data-cm]')) openSheet(); else if (e.target.closest('[data-cmx]')) sheet.hidden = true; else if (e.target.closest('[data-more]')) { wallN += 20; paintNotes(); }
+    if (t) show(+t.dataset.i); else if (g) show(cur + +g.dataset.go); else if (e.target.closest('[data-x]')) history.back(); else if (e.target.closest('[data-retry]')) load(true); else if (e.target.closest('[data-rename]')) askName(true); else if (e.target.closest('[data-cm]')) openSheet(); else if (e.target.closest('[data-dl]') && cur >= 0) saveMedia(e.target.closest('[data-dl]'), ROOT + list[cur].f, list[cur].f, isV(list[cur])); else if (e.target.closest('[data-cmx]')) sheet.hidden = true; else if (e.target.closest('[data-more]')) { wallN += 20; paintNotes(); }
   });
   addEventListener('keydown', e => { if (!view.classList.contains('on') || /TEXTAREA|INPUT/.test(e.target.tagName)) return; if (e.key === 'Escape') history.back(); if (e.key === 'ArrowLeft') show(cur + 1); if (e.key === 'ArrowRight') show(cur - 1); });
   let sx = 0, sy = 0, multi = false;

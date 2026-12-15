@@ -799,3 +799,5 @@ a.slope { color: inherit; text-decoration: none; }
 .ig__ic--s { width: 26px; height: 26px; } .ig__ic--s svg { width: 16px; height: 16px; }
 .ig__note { margin: 16px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); font-size: 15px; }
 .ig__ok { width: 100%; margin-top: 18px; justify-content: center; }
+.gv__b--t { gap: 6px; display: inline-flex; align-items: center; }
+.gv__b--t svg { width: 18px; height: 18px; }
