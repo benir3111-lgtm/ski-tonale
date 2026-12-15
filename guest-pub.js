@@ -83,5 +83,21 @@
     if (b.dataset.guest === 'share' && navigator.share) { try { await navigator.share({ title: 'טונלה 2026', text, url }); } catch { /* בוטל */ } return; }
     try { await navigator.clipboard.writeText(`${text}\n${url}`); h.toast('הקישור לאורחים הועתק'); } catch { prompt('העתיקו את הקישור:', url); }
   });
-  window.tripGuest = { link, publish };
+  // מי נכנס לדף האורחים: כל כניסה היא קובץ קטן ממוספר בתיקייה v-. שומרים בטלפון את מה שכבר נקרא
+  const VLS = 'ski-visits';
+  const seenVisits = () => { try { const v = JSON.parse(localStorage.getItem(VLS)); return Array.isArray(v) ? v : []; } catch { return []; } };
+  let vBusy = null;
+  const visits = () => vBusy || (vBusy = (async () => {
+    const { trip, gid } = await keys(), dir = `${trip}/v-${gid}`, have = seenVisits();
+    const n = await last(dir, have.length);
+    for (let k = have.length + 1; k <= n; k += 8) {
+      const part = await Promise.all(Array.from({ length: Math.min(8, n - k + 1) }, (_, i) => fetch(pub(`${dir}/${k + i}.json`)).then(r => r.ok ? r.json() : null).catch(() => null)));
+      const bad = part.indexOf(null);
+      have.push(...(bad < 0 ? part : part.slice(0, bad)).map(x => ({ vid: String(x.vid || '').slice(0, 40), name: String(x.name || '').slice(0, 30), dev: String(x.dev || '').slice(0, 12), kind: x.kind === 'name' ? 'name' : 'visit', at: String(x.at || '') })));
+      if (bad >= 0) break;
+    }
+    try { localStorage.setItem(VLS, JSON.stringify(have)); } catch { /* אין מקום */ }
+    return have;
+  })().finally(() => { vBusy = null; }));
+  window.tripGuest = { link, publish, visits, seenVisits };
 })();

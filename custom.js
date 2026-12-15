@@ -1032,7 +1032,7 @@
       </section>
       <label class="upload-many card">${h.icon('image')}<span><b>העלאת תמונות וסרטונים</b><small>בוחרים מהגלריה כמה שרוצים בבת אחת. הם מסתדרים לבד לפי יום הצילום. סרטון: עד 50MB.</small></span><input type="file" accept="image/*,video/*" multiple data-many hidden></label>
       <div class="pick-row pick-row--big"><label class="btn btn--ghost">${h.icon('camera')}צילום תמונה<input type="file" accept="image/*" capture="environment" data-many hidden></label><label class="btn btn--ghost">${h.icon('video')}צילום סרטון<input type="file" accept="video/*" capture="environment" data-many hidden></label></div>
-      <section class="card guest-card"><b>קישור לאורחים</b><p>המשפחה והחברים רואים רק את התמונות והסרטונים מכאן. בלי הוצאות, מסמכים או צ'אט.</p><div class="btn-row"><button class="btn btn--primary" data-guest="share">${h.icon('plus')}שליחה לקבוצה</button><button class="btn btn--ghost" data-guest="copy">העתקה</button><button class="btn btn--ghost" data-guest="open">הצצה</button></div></section>
+      <section class="card guest-card"><b>קישור לאורחים</b><p>המשפחה והחברים רואים רק את התמונות והסרטונים מכאן. בלי הוצאות, מסמכים או צ'אט.</p><div class="btn-row"><button class="btn btn--primary" data-guest="share">${h.icon('plus')}שליחה לקבוצה</button><button class="btn btn--ghost" data-guest="copy">העתקה</button><button class="btn btn--ghost" data-guest="open">הצצה</button><a class="btn btn--ghost" href="#/x/guests">${h.icon('users')}מי נכנס${guestCount() ? ` · ${guestCount()}` : ''}</a></div></section>
       ${media.length ? `<p class="album-who">${counts.map(([p, n]) => `<span><b>${h.esc(p)}</b> ${n}</span>`).join('')}</p>` : ''}
       ${list.map(chapterHtml).join('')}
       <p class="muted album-note">רק תמונות וסרטונים מהטיול. קבלות וחשבוניות מצרפים להוצאה, לא לכאן.</p>`;
@@ -1177,6 +1177,45 @@
       await navigator.share(data);
     } catch (err) { if (err.name !== 'AbortError') location.href = waLink(m); }
   });
+  // מי נכנס לדף האורחים וכמה פעמים
+  function guestRows(list) {
+    const by = new Map();
+    for (const v of list) {
+      if (!v.vid) continue;
+      const g = by.get(v.vid) || { name: '', dev: v.dev, n: 0, first: '', last: '', times: [] };
+      if (v.name) g.name = v.name;
+      if (v.kind === 'visit') { g.n++; g.times.push(v.at); if (!g.first || v.at < g.first) g.first = v.at; if (v.at > g.last) g.last = v.at; }
+      by.set(v.vid, g);
+    }
+    return [...by.values()].filter(g => g.n).sort((a, b) => b.last.localeCompare(a.last));
+  };
+  function guestCount() { try { return guestRows(JSON.parse(localStorage.getItem('ski-visits')) || []).length; } catch { return 0; } }
+  const when = (h, iso) => `${h.relDay(iso)} ב-${new Date(iso).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}`;
+  let guestOpen = '', guestErr = false;
+  function guestBody(h) {
+    const list = window.tripGuest ? window.tripGuest.seenVisits() : [], rows = guestRows(list), total = rows.reduce((s, g) => s + g.n, 0);
+    const today = rows.reduce((s, g) => s + g.times.filter(t => h.dayDiff(new Date(t)) === 0).length, 0);
+    if (!rows.length) return `<div class="empty card"><b>עוד אף אחד לא נכנס</b><p class="muted">${guestErr ? 'אין חיבור כרגע. ננסה שוב בעוד רגע.' : 'ברגע שמישהו יפתח את הקישור לאורחים, הוא יופיע כאן.'}</p></div>`;
+    return `<div class="kpis"><div class="kpi"><b>${rows.length}</b><span>אורחים נכנסו</span></div><div class="kpi"><b>${total}</b><span>כניסות בסך הכל</span></div><div class="kpi"><b>${today}</b><span>כניסות היום</span></div></div>
+      <div class="list">${rows.map(g => { const open = guestOpen === g.first;
+        return `<button class="item guest-row" data-gopen="${h.esc(g.first)}" aria-expanded="${open}"><span class="item__av">${g.name ? h.esc([...g.name][0]) : h.icon('users')}</span><span class="item__main"><b>${g.name ? h.esc(g.name) : `אורח בלי שם · ${h.esc(g.dev || 'מכשיר')}`}</b><small>נכנס לאחרונה ${h.esc(when(h, g.last))}</small></span><span class="item__end"><b class="guest-n">${g.n}</b><small>${g.n === 1 ? 'כניסה' : 'כניסות'}</small></span></button>
+          ${open ? `<div class="guest-times card">${g.times.slice().sort().reverse().map(t => `<span>${h.esc(when(h, t))}</span>`).join('')}</div>` : ''}`; }).join('')}</div>`;
+  }
+  const guestPaint = () => { const el = document.querySelector('[data-guests]'); if (el) el.innerHTML = guestBody(h0); };
+  async function guestLoad() {
+    if (!window.tripGuest) return;
+    try { await window.tripGuest.visits(); guestErr = false; } catch { guestErr = true; }
+    guestPaint();
+  }
+  L.view('guests', (params, h) => { setTimeout(guestLoad, 0);
+    return `${h.top('מי נכנס לתיעוד', 'האורחים שפתחו את הקישור', '#/x/album')}
+      <div data-guests>${guestBody(h)}</div>
+      <p class="muted album-note">כל כניסה נספרת פעם אחת בחצי שעה, גם אם מרעננים. אורח שלא כתב שם מופיע לפי סוג המכשיר. הכניסות שלכם לא נספרות.</p>`; });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-gopen]'); if (!b) return; guestOpen = guestOpen === b.dataset.gopen ? '' : b.dataset.gopen; guestPaint(); });
+  setInterval(() => { if (document.visibilityState === 'visible' && location.hash.startsWith('#/x/guests')) guestLoad(); }, 30e3);
+  // המספר בכרטיס של האלבום מתעדכן ברקע
+  setTimeout(() => { if (window.tripGuest) window.tripGuest.visits().catch(() => {}); }, 12000);
+
   L.view('chat', (params, h) => {
     const me = h.me();
     const msgs = [...(h.rows.chat || [])].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));

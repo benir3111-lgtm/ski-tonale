@@ -56,10 +56,21 @@
     .view nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px calc(14px + env(safe-area-inset-bottom)); text-align: center; }
     .view nav button:disabled { opacity: .25; }
     footer { text-align: center; color: var(--muted); margin-top: 40px; }
+    footer button { background: none; text-decoration: underline; color: var(--muted); padding: 6px; }
+    .ask { position: fixed; z-index: 8; inset: auto 12px calc(12px + env(safe-area-inset-bottom)); max-width: 520px; margin: 0 auto; background: #fff; border: 2px solid var(--text); border-radius: 24px; padding: 18px; box-shadow: 0 14px 40px rgb(28 27 31 / .22); }
+    .ask[hidden] { display: none; }
+    .ask b { font-family: Rubik, Heebo, sans-serif; font-size: 22px; font-weight: 900; }
+    .ask p { color: var(--muted); margin: 2px 0 12px; }
+    .ask div { display: flex; gap: 8px; }
+    .ask input { flex: 1; min-width: 0; font: inherit; font-size: 17px; padding: 12px 14px; border: 2px solid var(--line); border-radius: 14px; background: var(--bg); }
+    .ask input:focus { outline: none; border-color: var(--text); }
+    .ask div button { padding: 12px 20px; border-radius: 14px; background: var(--text); color: #fff; font-weight: 800; }
+    .ask [data-skip] { background: none; color: var(--muted); margin-top: 8px; padding: 6px 2px; }
   </style>
 </head>
 <body>
 <main id="app"><div class="msg"><h2>טוען את התמונות</h2><p>עוד רגע.</p></div></main>
+<form class="ask" id="ask" hidden><b>מי נכנס?</b><p>כתבו את השם שלכם, כדי שחברי הטיול יידעו שביקרתם.</p><div><input name="n" maxlength="30" placeholder="השם שלכם" autocomplete="name" enterkeyhint="done" required><button>שמירה</button></div><button type="button" data-skip>לא עכשיו</button></form>
 <div class="view" id="view" role="dialog" aria-modal="true" aria-label="תצוגה מוגדלת">
   <header><button data-x aria-label="סגירה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><span id="vn" dir="ltr"></span></header>
   <div class="stage" id="stage"></div>
@@ -78,8 +89,8 @@
   const SEEN = 'guest-seen', LN = 'guest-n', get = k => { try { return localStorage.getItem(k); } catch { return null; } }, set = (k, v) => { try { localStorage.setItem(k, v); } catch { /* גלישה פרטית */ } };
   const seen = +(get(SEEN) || 0);
   let n = +(get(LN) || 0), feed = null, list = [], cur = -1;
-  const has = async i => { const r = await fetch(`${DIR}${i}.json?x=${Date.now()}`, { method: 'HEAD', cache: 'no-store' }); if (r.status >= 500) throw new Error(); return r.ok; };
-  async function last(lo) {
+  const probe = D => async i => { const r = await fetch(`${D}${i}.json?x=${Date.now()}`, { method: 'HEAD', cache: 'no-store' }); if (r.status >= 500) throw new Error(); return r.ok; };
+  async function last(lo, has = probe(DIR)) {
     if (lo && !await has(lo)) lo = 0;
     let s = 1; while (await has(lo + s)) { lo += s; s *= 2; }
     for (let hi = lo + s; hi - lo > 1;) { const k = (lo + hi) >> 1; if (await has(k)) lo = k; else hi = k; }
@@ -104,7 +115,7 @@
         // סרטון עם כותרת ראשון וגדול, ואחריו לפי שעה
         const star = xs.find(x => isV(x) && x.c), show = star ? [star, ...xs.filter(x => x !== star)] : xs;
         return `<section><div class="head"><h2>${t}</h2><small>${NAMES[D(k).getDay()]}, ${D(k).getDate()}.${D(k).getMonth() + 1}</small></div><div class="grid">${show.map(x => `<button class="t" data-i="${list.indexOf(x)}" aria-label="${isV(x) ? 'סרטון' : 'תמונה'}${x.c ? ': ' + esc(x.c) : ''}">${small(x) ? `<img src="${esc(small(x))}" alt="" loading="lazy">` : ''}${isV(x) ? PLAY : ''}${fresh(x) ? '<span class="new">חדש</span>' : ''}${x.c && x === show[0] ? `<span class="cap">${esc(x.c)}</span>` : ''}</button>`).join('')}</div></section>`; }).join('')}
-      <footer>הדף מתעדכן לבד. שמרו את הקישור וחזרו לראות מה חדש.</footer>`;
+      <footer>הדף מתעדכן לבד. שמרו את הקישור וחזרו לראות מה חדש.${get(NAME) ? `<br>נכנסתם בשם ${esc(get(NAME))} · <button data-rename>שינוי</button>` : ''}</footer>`;
   }
   async function load(first) {
     try {
@@ -115,8 +126,37 @@
       const open = list[cur]; feed = f; n = k; set(LN, n); list = f.list.filter(ok);
       if (open) cur = list.findIndex(x => x.id === open.id);
       const y = scrollY; draw(); scrollTo(0, y); set(SEEN, Math.max(...list.map(x => +new Date(x.up))));
+      if (first) { visit(); askName(); }
     } catch { if (!feed) msg('אין חיבור כרגע', 'בדקו את האינטרנט ונסו שוב.', true); }
   }
+  // רישום כניסה, כדי שחברי הטיול יראו מי נכנס וכמה פעמים. נשמרים רק השם, סוג המכשיר והשעה.
+  const KEY = window.APP_CONFIG.supabaseKey, VDIR = ROOT + 'v-' + m[2] + '/', UP = window.APP_CONFIG.supabaseUrl + '/storage/v1/object/ski-trip/' + m[1] + '/v-' + m[2] + '/';
+  const NAME = 'guest-name', member = Boolean(get('ski-trip-key:ski-tonale')); // חבר טיול שמציץ לא נספר
+  let vid = get('guest-vid'); if (!vid) { vid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); set('guest-vid', vid); }
+  const ua = navigator.userAgent, dev = /iPhone|iPad/.test(ua) ? 'אייפון' : /Android/.test(ua) ? 'אנדרואיד' : /Mobi/.test(ua) ? 'טלפון' : 'מחשב';
+  let logging = Promise.resolve();
+  const note = kind => (logging = logging.then(async () => {
+    if (member) return true;
+    try {
+      let k = await last(+(get('guest-vn') || 0), probe(VDIR));
+      const body = JSON.stringify({ v: 1, vid, name: get(NAME) || '', dev, kind, at: new Date().toISOString() });
+      for (let i = 0; i < 6; i++, k++) {
+        const r = await fetch(`${UP}${k + 1}.json`, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body });
+        if (r.ok) { set('guest-vn', k + 1); return true; }
+        if (r.status >= 500 || r.status === 401 || r.status === 403) return false;
+      }
+    } catch { /* אין קליטה */ }
+    return false;
+  }));
+  // כניסה נספרת פעם בחצי שעה לכל היותר, גם אם מרעננים
+  const visit = async () => { if (Date.now() - +(get('guest-vat') || 0) < 30 * 60e3) return; set('guest-vat', Date.now()); if (!await note('visit')) set('guest-vat', 0); };
+  const ask = document.getElementById('ask');
+  function askName(force) {
+    if (member || (!force && (get(NAME) || Date.now() - +(get('guest-skip') || 0) < DAY))) return;
+    ask.n.value = get(NAME) || ''; setTimeout(() => { ask.hidden = false; if (force) ask.n.focus(); }, force ? 0 : 2500);
+  }
+  ask.addEventListener('submit', e => { e.preventDefault(); const v = ask.n.value.trim().slice(0, 30); if (!v) return; set(NAME, v); ask.hidden = true; note('name'); if (feed) { const y = scrollY; draw(); scrollTo(0, y); } });
+  ask.querySelector('[data-skip]').addEventListener('click', () => { set('guest-skip', Date.now()); ask.hidden = true; });
   function show(i) {
     if (i < 0 || i >= list.length) return;
     cur = i; const x = list[i], u = esc(ROOT + x.f);
@@ -129,7 +169,7 @@
   addEventListener('popstate', () => { if (view.classList.contains('on')) hide(); });
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-i]'), g = e.target.closest('[data-go]');
-    if (t) show(+t.dataset.i); else if (g) show(cur + +g.dataset.go); else if (e.target.closest('[data-x]')) history.back(); else if (e.target.closest('[data-retry]')) load(true);
+    if (t) show(+t.dataset.i); else if (g) show(cur + +g.dataset.go); else if (e.target.closest('[data-x]')) history.back(); else if (e.target.closest('[data-retry]')) load(true); else if (e.target.closest('[data-rename]')) askName(true);
   });
   addEventListener('keydown', e => { if (!view.classList.contains('on')) return; if (e.key === 'Escape') history.back(); if (e.key === 'ArrowLeft') show(cur + 1); if (e.key === 'ArrowRight') show(cur - 1); });
   let sx = 0, sy = 0, multi = false;
@@ -137,7 +177,7 @@
   stage.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if (!multi && (!window.visualViewport || visualViewport.scale < 1.05) && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.6) show(cur + (dx > 0 ? 1 : -1)); }, { passive: true });
   load(true);
   setInterval(() => { if (document.visibilityState === 'visible') load(); }, 60e3);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { load(); if (feed) visit(); } });
 })();
 </script>
 </body>
