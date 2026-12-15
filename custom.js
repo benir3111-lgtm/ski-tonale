@@ -244,6 +244,7 @@
       <div class="quick">
         <a class="chip-btn chip-btn--sos" href="#/x/sos">${h.icon('phone')}חירום</a>
         <a class="chip-btn" href="#/x/slopes">${h.icon('map')}מסלולים</a>
+        <a class="chip-btn" href="#/x/dinner"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M2 10h20M9 6c0-1 1-1 1-2M14 6c0-1 1-1 1-2"/></svg>ארוחת ערב</a>
         <a class="chip-btn" href="#/x/zmanim">${h.icon('clock')}זמני תפילות</a>
         <a class="chip-btn" href="#/x/malchus">${h.icon('file')}דבר מלכות</a>
         <a class="chip-btn" href="#/t/expenses/new">${h.icon('plus')}הוצאה</a>
@@ -1215,6 +1216,75 @@
   setInterval(() => { if (document.visibilityState === 'visible' && location.hash.startsWith('#/x/guests')) guestLoad(); }, 30e3);
   // המספר בכרטיס של האלבום מתעדכן ברקע
   setTimeout(() => { if (window.tripGuest) window.tripGuest.visits().catch(() => {}); }, 12000);
+
+  // ארוחות ערב: מתכונים שמותאמים למה שקנינו. "מה יש לנו" נבנה מהקבלות של ההוצאות ומרשימת הציוד.
+  const PANTRY = [
+    ['chicken', 'חזה עוף', /חזה עוף|עוף טרי|פרגית|שניצל/], ['rice', 'אורז', /אורז/], ['couscous', 'קוסקוס', /קוסקוס/], ['ptitim', 'פתיתים', /פתיתים/],
+    ['pasta', 'פסטה', /פסטה|ספגטי|מקרוני/], ['soup', 'אבקת מרק', /אבקת מרק/], ['croutons', 'שקדי מרק', /שקדי מרק/], ['cupsoup', 'מרק בכוס', /נמס בכוס|מרק בכוס/],
+    ['pita', 'פיתות', /פית(ה|ות)/], ['rolls', 'לחמניות', /לחמני/], ['pastrami', 'פסטרמה', /פסטרמ/], ['corned', 'קורנביף', /קורנביף/], ['smoked', 'כתף מעושן', /מעושן/],
+    ['tuna', 'טונה', /טונה/], ['yellow', 'גבינה צהובה', /גבינה צהובה/], ['melted', 'גבינה מותכת', /גבינה מותכת/], ['milk', 'חלב', /(^|\s)חלב/],
+    ['mayo', 'מיונז', /מיונז/], ['ketchup', 'קטשופ', /קטשופ/], ['oil', 'שמן', /(^|[\s,])שמן/], ['salt', 'מלח', /(^|\s)מלח/], ['pepper', 'פלפל שחור', /^פלפל$|פלפל שחור/], ['eggs', 'ביצים', /ביצ(ה|ים)/]
+  ];
+  const FRESH = { onion: ['בצל', 'cipolle'], garlic: ['שום', 'aglio'], potato: ['תפוחי אדמה', 'patate'], carrot: ['גזר', 'carote'], zucchini: ['קישואים', 'zucchine'], tomato: ['עגבניות', 'pomodori'], cucumber: ['מלפפונים', 'cetrioli'], redpep: ['פלפל אדום', 'peperoni'], lemon: ['לימון', 'limone'], lettuce: ['חסה', 'lattuga'], eggs: ['ביצים', 'uova'] };
+  const KIND = { m: 'בשרי', d: 'חלבי', p: 'פרווה' };
+  const DINNERS = [
+    { id: 'soup', name: 'מרק עוף מחמם אחרי הסקי', k: 'm', min: 50, why: 'הכי טוב לערב קר אחרי יום על ההר', need: ['chicken', 'soup', 'croutons'], fresh: ['carrot', 'onion', 'potato', 'zucchini'],
+      steps: ['חותכים מגש אחד של חזה עוף לקוביות, ואת הירקות לחתיכות גדולות.', 'מטגנים את הבצל בכף שמן בסיר הגדול, 3 דקות.', 'מוסיפים עוף, ירקות ו-3 כפות אבקת מרק. ממלאים מים עד שהכל מכוסה.', 'מבשלים 40 דקות על אש בינונית. מגישים עם שקדי מרק.'] },
+    { id: 'shawarma', name: 'פיתה שווארמה עוף', k: 'm', min: 25, why: 'מהיר, משביע, ומרגיש כמו בבית', need: ['chicken', 'pita', 'oil', 'soup', 'mayo', 'ketchup'], fresh: ['onion', 'tomato', 'cucumber'],
+      steps: ['פורסים חזה עוף לרצועות דקות. מערבבים עם כף שמן, כפית אבקת מרק ופלפל שחור.', 'מטגנים בצל פרוס במחבת חמה עד שהוא מזהיב.', 'מוסיפים את העוף ומטגנים על אש גבוהה 8 דקות, עד שהוא משחים.', 'חותכים סלט עגבניות ומלפפונים, וממלאים פיתות עם עוף, סלט, מיונז וקטשופ.'] },
+    { id: 'rice', name: 'חזה עוף במחבת עם אורז פרסי', k: 'm', min: 35, why: 'הארוחה הכי בטוחה. הכל כבר בבית חוץ מבצל', need: ['chicken', 'rice', 'soup', 'oil', 'salt'], fresh: ['onion', 'garlic'],
+      steps: ['אורז: כוס וחצי אורז, 2 כפות שמן וכפית מלח בסיר. מערבבים דקה, מוסיפים 2 כוסות וחצי מים רותחים.', 'מבשלים 18 דקות על אש קטנה עם מכסה, בלי לפתוח.', 'בינתיים מטגנים בצל ושום, מוסיפים קוביות חזה עוף וכפית אבקת מרק, 10 דקות.', 'מגישים את העוף על האורז.'] },
+    { id: 'couscous', name: 'קוסקוס עם עוף וירקות', k: 'm', min: 40, why: 'סיר אחד שמספיק לשלושה רעבים', need: ['couscous', 'chicken', 'soup', 'oil'], fresh: ['carrot', 'zucchini', 'onion'],
+      steps: ['מטגנים בצל, מוסיפים גזר וקישואים חתוכים וקוביות עוף.', 'מוסיפים 2 כפות אבקת מרק ומים עד שהכל מכוסה. מבשלים 25 דקות.', 'קוסקוס: שופכים עליו מים רותחים עם קורט אבקת מרק, באותה כמות כמו הקוסקוס. מכסים ל-5 דקות ומפוררים במזלג.', 'מגישים את הקוסקוס עם המרק והירקות מעליו.'] },
+    { id: 'tray', name: 'עוף ותפוחי אדמה בתבנית', k: 'm', min: 60, why: 'משתמשים בתבנית הגדולה שקנינו', need: ['chicken', 'oil', 'soup', 'salt', 'pepper'], fresh: ['potato', 'onion', 'redpep'], note: 'צריך תנור. בלי תנור: באותו סיר עם מכסה, על אש נמוכה, 40 דקות.',
+      steps: ['מחממים תנור ל-200 מעלות.', 'חותכים תפוחי אדמה לרבעים, בצל ופלפל לחתיכות גדולות. מערבבים בתבנית עם שמן, מלח ופלפל.', 'אופים 25 דקות, ואז מוסיפים מעל חזה עוף חתוך, מפוזר בכפית אבקת מרק.', 'אופים עוד 20 דקות, עד שהעוף לבן מבפנים.'] },
+    { id: 'ptitim', name: 'פתיתים עם עוף ובצל מטוגן', k: 'm', min: 30, why: 'אוכל ילדות שכולם אוהבים', need: ['ptitim', 'chicken', 'soup', 'oil'], fresh: ['onion'],
+      steps: ['מטגנים 2 בצלים פרוסים עד שהם חומים ומתוקים. מוציאים בצד.', 'מטגנים את הפתיתים בכף שמן 2 דקות עד שהם מזהיבים.', 'מוסיפים מים רותחים פי 1.5 מהפתיתים וכפית אבקת מרק. מבשלים 10 דקות עם מכסה.', 'מטגנים קוביות עוף, ומערבבים הכל יחד עם הבצל.'] },
+    { id: 'deli', name: 'כריכי נקניקים חמים ומרק בכוס', k: 'm', min: 10, why: 'לערב שבו אין כוח לבשל', need: ['rolls', 'pastrami', 'corned', 'smoked', 'mayo', 'ketchup', 'cupsoup'], fresh: ['tomato', 'lettuce'],
+      steps: ['מחממים את הלחמניות במחבת יבשה, דקה מכל צד.', 'מחממים את הנקניקים במחבת חצי דקה, כדי שיהיו חמים.', 'ממלאים עם מיונז, קטשופ, חסה ועגבנייה.', 'מרתיחים מים למרק בכוס.'] },
+    { id: 'toast', name: 'טוסט גבינה וסלט ירקות', k: 'd', min: 15, why: 'ערב חלבי וקליל', need: ['rolls', 'yellow', 'melted'], fresh: ['tomato', 'cucumber', 'lemon'],
+      steps: ['פורסים לחמניות, ממלאים בגבינה צהובה ומורחים גבינה מותכת.', 'מכניסים לטוסטר עד שהגבינה נמסה.', 'חותכים סלט קצוץ עם לימון, מלח ושמן.'] },
+    { id: 'tuna', name: 'פיתה טונה עם סלט', k: 'p', min: 10, why: 'בלי בישול בכלל', need: ['tuna', 'mayo', 'pita'], fresh: ['onion', 'tomato', 'cucumber', 'lemon'],
+      steps: ['מערבבים טונה מסוננת עם כף מיונז ובצל קצוץ דק.', 'חותכים סלט עגבניות ומלפפונים עם לימון.', 'ממלאים את הפיתות.'] },
+    { id: 'shakshuka', name: 'שקשוקה במחבת עם פיתות', k: 'p', min: 25, why: 'קונים ביצים ועגבניות, והשאר בבית', need: ['oil', 'salt', 'pepper', 'pita'], fresh: ['eggs', 'tomato', 'onion', 'garlic', 'redpep'],
+      steps: ['מטגנים בצל, שום ופלפל אדום בשמן, 5 דקות.', 'מוסיפים 6 עגבניות חתוכות, מלח ופלפל. מבשלים 10 דקות עד שזה רוטב.', 'עושים גומות ושוברים לתוכן 6 ביצים. מכסים ל-6 דקות.', 'מגישים עם פיתות חמות.'] },
+    { id: 'pasta', name: 'פסטה טונה ועגבניות', k: 'p', min: 20, why: 'אם קונים פסטה, זה הדבר הכי מהיר', need: ['pasta', 'tuna', 'oil', 'salt'], fresh: ['tomato', 'garlic'],
+      steps: ['מבשלים פסטה במים עם מלח לפי הזמן על השקית.', 'מטגנים שום, מוסיפים עגבניות חתוכות ומבשלים 8 דקות.', 'מוסיפים טונה, מערבבים עם הפסטה.'] }
+  ];
+  function pantryOf(h) {
+    const lines = [];
+    for (const e of h.rows.expenses || []) for (const l of String(e.notes || '').split('\n')) lines.push(l.replace(/[\d.,×x*]+\s*(גרם|ק"ג)?/g, ' ').trim());
+    for (const g of h.rows.gear || []) if (!/ציוד סקי|כלים|חד פעמי/.test(g.category || '')) lines.push(String(g.name || '').trim());
+    const have = new Set();
+    for (const [k, , re] of PANTRY) if (lines.some(l => l && re.test(l))) have.add(k);
+    return have;
+  }
+  const pName = k => (PANTRY.find(p => p[0] === k) || [k, k])[1];
+  function dinnerCard(h, r, have, big) {
+    const miss = r.need.filter(k => !have.has(k)), got = r.need.filter(k => have.has(k));
+    return `<details class="card dinner ${big ? 'dinner--big' : ''}" ${big ? 'open' : ''}>
+      <summary><span class="dinner__top"><em class="dinner__k dinner__k--${r.k}">${KIND[r.k]}</em><small>${r.min} דקות</small>${miss.length ? `<small class="dinner__miss">חסר: ${miss.map(pName).join(', ')}</small>` : ''}</span><b>${h.esc(r.name)}</b><small>${h.esc(r.why)}</small></summary>
+      <div class="dinner__body">
+        ${got.length ? `<p><b>יש לנו:</b> ${got.map(pName).join(', ')}</p>` : ''}
+        <p><b>לקנות בסופר שם:</b> ${r.fresh.map(f => `${FRESH[f][0]} <span class="ltr muted">(${FRESH[f][1]})</span>`).join(', ')}</p>
+        ${r.note ? `<p class="muted">${h.esc(r.note)}</p>` : ''}
+        <ol>${r.steps.map(s => `<li>${h.esc(s)}</li>`).join('')}</ol>
+      </div></details>`;
+  }
+  L.view('dinner', (params, h) => {
+    const have = pantryOf(h), score = r => r.need.filter(k => !have.has(k)).length;
+    const list = DINNERS.map((r, i) => ({ r, i, s: score(r) })).sort((a, b) => a.s - b.s || a.i - b.i).map(x => x.r);
+    const ready = list.filter(r => !score(r)), day = romeNow().day;
+    const pick = day >= 0 && day < 4 && ready.length ? ready[day % ready.length] : null;
+    const head = day === 4 ? '<section class="card dinner-note"><b>היום טסים</b><p>ארוחת הערב בדרך לשדה. מה שנשאר מהנקניקים והלחמניות מספיק לכריכים לדרך.</p></section>'
+      : pick ? `<h2 class="dinner-h">ההמלצה להערב</h2>${dinnerCard(h, pick, have, true)}` : '';
+    return `${h.top('ארוחות ערב', 'מבשלים ממה שקנינו', '#/')}
+      ${head}
+      <section class="card dinner-have"><b>מה יש לנו</b><p>${have.size ? [...have].map(k => `<span class="chip">${pName(k)}</span>`).join('') : 'עוד לא נמצאו מוצרים בקבלות.'}</p><small class="muted">לפי הקבלות של הסופר ורשימת הציוד. ירקות טריים קונים שם.</small></section>
+      <h2 class="dinner-h">כל הרעיונות</h2>
+      <div class="dinner-list">${list.filter(r => r !== pick).map(r => dinnerCard(h, r, have)).join('')}</div>
+      <p class="muted album-note">ליד כל מנה כתוב אם היא בשרית, חלבית או פרווה. מוצרים ארוזים קונים רק עם הכשר שאתם סומכים עליו.</p>`;
+  });
 
   L.view('chat', (params, h) => {
     const me = h.me();
