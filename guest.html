@@ -253,8 +253,9 @@
     const p = saveFile(url, name, vid);
     const file = await Promise.race([p, new Promise(r => setTimeout(() => r(null), 80))]).catch(() => null);
     if (!file) { btn.disabled = true; label('מכין…'); try { await p; label('לשמור עכשיו'); } catch { label('לא הצליח'); } btn.disabled = false; return; }
-    const touch = matchMedia('(pointer: coarse)').matches;
-    if (touch && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); label('שמירה'); } catch { /* בוטל */ } return; }
+    // אייפון: חלון השיתוף, ושם "שמירת תמונה" או "שמירת סרטון" שומר ישר לגלריה. אנדרואיד: הורדה, שמופיעה בגלריה
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (ios && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); label('נשמר'); } catch { label('שמירה'); } return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 15000); label('נשמר');
   }
