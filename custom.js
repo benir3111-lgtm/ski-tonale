@@ -1021,9 +1021,30 @@
   window.addEventListener('hashchange', upNew); upNew();
 
   // ---------- אלבום ----------
+  // תמונות קטנות: האייפון קורס כשמציגים עשרות תמונות מלאות וסרטונים בבת אחת.
+  // את הקטנות מכין דף האורחים (guest-pub.js) באותה תיקייה, ואם עוד אין, מציגים את המלאה
+  const TLS = 'ski-thumb-base';
+  let THB = (() => { try { return localStorage.getItem(TLS) || ''; } catch { return ''; } })();
+  (async () => {
+    try {
+      const sec = h0.secret, C = window.APP_CONFIG; if (!sec || !C || !crypto.subtle) return;
+      const sha = async x => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(x)))].map(b => b.toString(16).padStart(2, '0')).join('');
+      const own = `${C.supabaseUrl}/storage/v1/object/public/ski-trip/${(await sha(sec)).slice(0, 32)}/`;
+      const v = own + '|' + own + 'g-' + (await sha(sec + '|guest|1')).slice(0, 20) + '/t-';
+      if (v !== THB) { THB = v; try { localStorage.setItem(TLS, v); } catch { /* ריק */ } if (/^#\/(x\/album|t\/memories)?$/.test(location.hash || '#/')) h0.render(); }
+    } catch { /* בלי תמונות קטנות */ }
+  })();
+  const thumbOf = url => {
+    const [own, pre] = THB.split('|'), u = String(url || '');
+    if (!pre || !u.startsWith(own)) return '';
+    return pre + u.slice(own.length).split('?')[0].replace(/\.\w+$/, '') + '.jpg';
+  };
+  const FALL = `onerror="this.onerror=null;this.src=this.dataset.full"`;
   function tile(h, m) {
     if (!m.media) return `<span class="tile__empty">${h.icon('camera')}</span>`;
-    return h.isVideo(m.media) ? `<video src="${h.esc(m.media)}#t=0.1" muted playsinline preload="metadata"></video><span class="tile__play">▶</span>` : `<img src="${h.esc(m.media)}" alt="${h.esc(m.caption || '')}" loading="lazy">`;
+    const t = thumbOf(m.media);
+    if (h.isVideo(m.media)) return `${t ? `<img src="${h.esc(t)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}<span class="tile__play">▶</span>`;
+    return t ? `<img src="${h.esc(t)}" data-full="${h.esc(m.media)}" ${FALL} alt="${h.esc(m.caption || '')}" loading="lazy" decoding="async">` : `<img src="${h.esc(m.media)}" alt="${h.esc(m.caption || '')}" loading="lazy" decoding="async">`;
   }
   // ---------- האלבום של הטיול ----------
   // רק תמונות וסרטונים מהטיול: קבלות שצורפו להוצאות לא נכנסות לאלבום
@@ -1067,7 +1088,7 @@
         <div class="album album--chap">${c.items.map((m, i) => `<a class="tile ${i === 0 ? 'tile--big' : ''}" href="#/t/memories/${h.esc(m.id)}">${tile(h, m)}${m.caption && i === 0 ? `<span class="tile__tag">${h.esc(m.caption)}</span>` : ''}</a>`).join('')}</div></section>`;
     };
     return `${h.top('האלבום שלנו', 'טונלה 2026')}
-      <section class="album-hero" ${cover ? `style="--cover:url('${h.esc(cover.media)}')"` : ''}>
+      <section class="album-hero" ${cover ? `style="--cover:url('${h.esc(thumbOf(cover.media) || cover.media)}')"` : ''}>
         <div class="album-hero__in">
           <small>${h.esc(h.trip.place)} · <span class="ltr">${parseDay(h.trip.from).getDate()}–${parseDay(h.trip.to).getDate()}.${parseDay(h.trip.to).getMonth() + 1}.${parseDay(h.trip.to).getFullYear()}</span></small>
           <h2>טונלה 2026</h2>
@@ -1161,13 +1182,15 @@
   }
   function keys(e) { if (!show) return; if (e.key === 'Escape') closeShow(); if (e.key === 'ArrowLeft') go(1); if (e.key === 'ArrowRight') go(-1); }
   function mix() { if (!show || !show.music) return; const v = show.el.querySelector('video'); show.music.level(show.muted ? 0 : v ? 0.12 : 0.55); }
-  function closeShow() { if (!show) return; if (show.music) show.music.stop(); clearTimeout(show.timer); show.el.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', keys); show = null; }
+  function freeVid(v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch { /* ריק */ } }
+  function closeShow() { if (!show) return; if (show.music) show.music.stop(); clearTimeout(show.timer); show.el.querySelectorAll('video').forEach(freeVid); show.el.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', keys); show = null; }
   function go(d) { if (!show) return; const n = show.i + d; if (n >= show.items.length) return closeShow(); show.i = Math.max(0, n); render(); }
   function render() {
     const s = show; clearTimeout(s.timer);
     const it = s.items[s.i];
     s.el.querySelectorAll('.show__bars i').forEach((b, k) => { b.className = k < s.i ? 'done' : k === s.i ? 'on' : ''; const f = b.firstChild; f.style.transitionDuration = '0ms'; f.style.width = k < s.i ? '100%' : '0'; });
     const stage = s.el.querySelector('.show__stage');
+    stage.querySelectorAll('video').forEach(freeVid);
     const h = h0;
     if (it.card) stage.innerHTML = `<div class="show__card"><small>${h.esc(it.sub)}</small><h2>${h.esc(it.title)}</h2></div>`;
     else {
@@ -1202,7 +1225,12 @@
   function gvSlide(i) {
     const m = gv.items[i], s = gv.el.querySelector(`[data-gv="${i}"]`);
     if (!s || s.dataset.on) return; s.dataset.on = 1;
-    s.innerHTML = h0.isVideo(m.media) ? `<video src="${h0.esc(m.media)}#t=0.1" controls playsinline preload="metadata"></video>` : `<img src="${h0.esc(m.media)}" alt="${h0.esc(m.caption || '')}" draggable="false">`;
+    const t = thumbOf(m.media);
+    s.innerHTML = h0.isVideo(m.media) ? `<video src="${h0.esc(m.media)}#t=0.1" ${t ? `poster="${h0.esc(t)}"` : ''} controls playsinline preload="${i === gv.i ? 'metadata' : 'none'}"></video>` : `<img src="${h0.esc(m.media)}" alt="${h0.esc(m.caption || '')}" draggable="false" decoding="async">`;
+  }
+  // תמונות וסרטונים רחוקים יוצאים מהזיכרון, אחרת אחרי עשרות החלקות האייפון מפסיק להציג
+  function gvFree(i) {
+    gv.el.querySelectorAll('.gv__s[data-on]').forEach(s => { if (Math.abs(+s.dataset.gv - i) > 2) { s.querySelectorAll('video').forEach(freeVid); s.innerHTML = ''; delete s.dataset.on; } });
   }
 
   // שמירת תמונה או סרטון לטלפון. באייפון ובאנדרואיד נפתח חלון השיתוף, ושם בוחרים "שמירת תמונה" או "שמירת סרטון".
@@ -1229,6 +1257,7 @@
   function gvAt(i) {
     if (!gv) return; i = Math.max(0, Math.min(gv.items.length - 1, i));
     const was = gv.i; gv.i = i; const m = gv.items[i];
+    gvFree(i);
     for (let k = i - 2; k <= i + 2; k++) if (k >= 0 && k < gv.items.length) gvSlide(k);
     if (was !== i) gv.el.querySelectorAll('video').forEach(v => { if (v.closest('[data-gv]').dataset.gv != i) v.pause(); });
     gv.el.querySelector('.gv__n').textContent = `${i + 1} / ${gv.items.length}`;
@@ -1264,7 +1293,7 @@
     el.querySelector('[data-gv-x]').focus();
   }
   function gvClose(silent) {
-    if (!gv) return; gv.io.disconnect(); gv.el.remove(); gv = null; document.body.style.overflow = '';
+    if (!gv) return; gv.io.disconnect(); gv.el.querySelectorAll('video').forEach(freeVid); gv.el.remove(); gv = null; document.body.style.overflow = '';
     if (!silent && history.state && history.state.gv) history.back();
   }
   window.addEventListener('popstate', () => { if (gv) gvClose(true); });
@@ -1464,7 +1493,7 @@
     if (!all.length) return `<div class="empty card"><b>עוד אין הערות</b><p class="muted">${gnErr ? 'אין חיבור כרגע. ננסה שוב בעוד רגע.' : 'כשאורח יכתוב משהו בדף האורחים, זה יופיע כאן.'}</p></div>`;
     const mem = h.rows.memories || [];
     return `<div class="list">${all.slice().reverse().map(x => { const m = x.on && mem.find(r => String(r.media || '').endsWith('/' + x.on)), off = hid.has(x.k);
-      return `<div class="item gnote ${off ? 'gnote--off' : ''}">${m ? `<a class="item__av" href="#/t/memories/${h.esc(m.id)}">${h.isVideo(m.media) ? h.icon('video') : `<img src="${h.esc(m.media)}" alt="" loading="lazy">`}</a>` : `<span class="item__av">${h.esc([...(x.name || 'א')][0])}</span>`}
+      return `<div class="item gnote ${off ? 'gnote--off' : ''}">${m ? `<a class="item__av" href="#/t/memories/${h.esc(m.id)}">${h.isVideo(m.media) ? h.icon('video') : `<img src="${h.esc(thumbOf(m.media) || m.media)}" data-full="${h.esc(m.media)}" ${FALL} alt="" loading="lazy">`}</a>` : `<span class="item__av">${h.esc([...(x.name || 'א')][0])}</span>`}
         <span class="gnote__who"><b>${h.esc(x.name || 'אורח')}</b><small>${h.esc(when(h, x.at))}${x.on ? ' · על תמונה' : ''}${off ? ' · מוסתר מהאורחים' : ''}</small></span>
         <span class="item__main"><span class="gnote__t">${h.esc(x.text)}</span>${extra(x)}</span>
         <button class="btn btn--ghost btn--sm" data-gnhide="${x.k}" data-off="${off ? 1 : 0}" ${gnBusy === x.k ? 'disabled' : ''}>${off ? 'להחזיר' : 'הסתרה'}</button></div>`; }).join('')}</div>`;
