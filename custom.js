@@ -288,6 +288,7 @@
       <div class="quick">
         <a class="chip-btn chip-btn--sos" href="#/x/sos">${h.icon('phone')}חירום</a>
         <a class="chip-btn" href="#/x/slopes">${h.icon('map')}מסלולים</a>
+        <a class="chip-btn" href="track.html"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20l6-10 4 6 3-4 5 8z"/><circle cx="17" cy="5" r="2"/></svg>המעקב שלי</a>
         <a class="chip-btn" href="#/x/dinner"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M2 10h20M9 6c0-1 1-1 1-2M14 6c0-1 1-1 1-2"/></svg>ארוחת ערב</a>
         <a class="chip-btn" href="#/x/zmanim">${h.icon('clock')}זמני תפילות</a>
         <a class="chip-btn" href="#/x/malchus">${h.icon('file')}דבר מלכות</a>

@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#e5383b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>המסלולים שלי</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f6fa,#0d151c);--card:light-dark(#fff,#16222c);--ink:light-dark(#0f1c26,#eef3f7);--mut:light-dark(#5b6b78,#9db0bf);--red:#e5383b;--blue:#2d6cdf;--line:light-dark(#dfe6ee,#24333f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.n{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+main{max-width:760px;margin:auto;padding:16px}
+h2{font-size:20px;margin:28px 0 12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#hero{background:var(--red);color:#fff;padding:20px 16px 24px}
+#hero .in{max-width:760px;margin:auto}
+#hero h1{font-size:18px;font-weight:500;margin:0;opacity:.9}
+#hero .back{display:inline-block;color:#fff;font-size:15px;margin-bottom:8px;opacity:.9}
+#spd{font-size:clamp(72px,24vw,128px);font-weight:800;line-height:1;margin:12px 0 0}
+#spd small{font-size:22px;font-weight:500;margin-inline-start:6px}
+#st{margin:6px 0 16px;opacity:.95}
+.g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.g div{background:rgba(255,255,255,.14);border-radius:12px;padding:10px}
+.g b{display:block;font-size:24px;font-weight:700;line-height:1.1}
+.g span{font-size:13px;opacity:.9}
+#go{width:100%;margin-top:16px;min-height:60px;font-size:20px;font-weight:700;background:#fff;color:var(--red);border:0}
+#go.on{background:#0f1c26;color:#fff}
+#resume{display:none;width:100%;margin-top:10px;background:transparent;color:#fff;border:2px solid #fff}
+#warn{display:none;margin-top:12px;background:#fff;color:#0f1c26;border-radius:12px;padding:10px 12px;font-size:15px}
+</style>
+<header id="hero"><div class="in">
+  <a class="back" href="./">→ חזרה לאפליקציית הטיול</a>
+  <h1>המסלולים שלי · מעקב סקי</h1>
+  <p id="spd"><span class="n" id="v">0</span><small>קמ"ש</small></p>
+  <p id="st">מוכן להקלטה</p>
+  <div class="g">
+    <div><b class="n" id="l-runs">0</b><span>ירידות</span></div>
+    <div><b class="n" id="l-vert">0</b><span>מטר ירידה</span></div>
+    <div><b class="n" id="l-dist">0</b><span>ק"מ גלישה</span></div>
+    <div><b class="n" id="l-top">0</b><span>מהירות שיא</span></div>
+    <div><b class="n" id="l-alt">–</b><span>גובה (מ')</span></div>
+    <div><b class="n" id="l-time">0:00</b><span>זמן</span></div>
+  </div>
+  <button id="go">▶ התחל הקלטה</button>
+  <button id="resume">המשך את ההקלטה הפתוחה</button>
+  <div id="warn"></div>
+</div></header>
+
+<main>
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+#list{display:grid;gap:10px}
+.day{display:block;width:100%;text-align:start;padding:14px;height:auto;background:var(--card)}
+.day strong{display:block;font-size:17px}
+.day span{color:var(--mut);font-size:14px}
+.empty{color:var(--mut)}
+</style>
+<h2>ימי הסקי שלי</h2>
+<div class="tools">
+  <button id="imp">ייבוא קובץ GPX</button>
+  <button id="demo">יום לדוגמה</button>
+  <input type="file" id="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden>
+</div>
+<div id="list" style="margin-top:12px"></div>
+
+<style>
+#det{display:none;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:20px}
+#det h3{margin:0 0 4px;font-size:22px}
+#dname{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink)}
+.tg{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:16px 0}
+.tg b{display:block;font-size:26px;font-weight:700;line-height:1.1}
+.tg span{color:var(--mut);font-size:13px}
+#prof{width:100%;height:170px;display:block}
+.leg{font-size:13px;color:var(--mut);margin:4px 0 12px}
+.leg i{display:inline-block;width:12px;height:4px;border-radius:2px;margin-inline:6px 4px;vertical-align:middle}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:start}
+th{color:var(--mut);font-weight:500;font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+#del.arm{background:var(--red);color:#fff;border-color:var(--red)}
+</style>
+<section id="det" aria-live="polite">
+  <h3 id="dtitle"></h3>
+  <input id="dname" placeholder="שם ליום (למשל: סלה רונדה)" aria-label="שם היום">
+  <div class="tg" id="dtot"></div>
+  <svg id="prof" role="img" aria-label="פרופיל גובה"></svg>
+  <div class="leg"><i style="background:var(--red)"></i>ירידה<i style="background:var(--blue)"></i>מעלית / טיפוס</div>
+  <table><thead><tr><th>#</th><th>אנכי (מ')</th><th>מרחק (ק"מ)</th><th>שיא (קמ"ש)</th><th>זמן</th></tr></thead><tbody id="druns"></tbody></table>
+  <div class="row">
+    <button id="gpx">ייצוא GPX</button>
+    <button id="del">מחק יום</button>
+    <button id="close">סגור</button>
+  </div>
+</section>
+
+<style>
+details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px;margin-top:24px}
+summary{cursor:pointer;font-weight:700;min-height:28px}
+details li{margin:6px 0}
+#toast{position:fixed;inset-inline:16px;bottom:16px;max-width:520px;margin:auto;background:#0f1c26;color:#fff;padding:12px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .3s}
+#toast.s{opacity:1}
+</style>
+<details>
+  <summary>טיפים לשימוש על ההר</summary>
+  <ul>
+    <li>המסך צריך להישאר דלוק והדף פתוח בזמן ההקלטה. האפליקציה מבקשת מהטלפון לא לכבות את המסך, אבל אם הוא נכבה או שעוברים לאפליקציה אחרת – ה‑GPS נעצר עד שחוזרים לדף.</li>
+    <li>אפשר להוריד את בהירות המסך למינימום כדי לחסוך סוללה, ולקחת סוללה ניידת.</li>
+    <li>ירידה נספרת אחרי שירדת לפחות 40 מטר בגובה, כדי שרעש ב‑GPS לא ייחשב כירידה.</li>
+    <li>אם הדף נסגר באמצע היום – פותחים אותו שוב ולוחצים "המשך את ההקלטה הפתוחה".</li>
+    <li>הנתונים נשמרים רק בטלפון הזה, בדפדפן הזה. כדי לגבות יום – "ייצוא GPX".</li>
+  </ul>
+</details>
+<p class="empty" style="font-size:13px;margin-top:16px">"יום לדוגמה" יוצר נתונים מדומים, רק כדי לראות איך זה נראה.</p>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+{
+//CORE
+const R2=Math.PI/180;
+function dist(a,b){const dl=(b[1]-a[1])*R2,dn=(b[2]-a[2])*R2,x=Math.sin(dl/2)**2+Math.cos(a[1]*R2)*Math.cos(b[1]*R2)*Math.sin(dn/2)**2;return 12742000*Math.asin(Math.min(1,Math.sqrt(x)))}
+function analyze(pts){
+  const p=pts.filter(x=>x[3]!=null&&(x[4]==null||x[4]<=60)),n=p.length;
+  const R={p,s:[],v:[],runs:[],lifts:[],seg:[],dir:0};
+  if(n<3)return totals(R);
+  const W=4;
+  const s=p.map((_,i)=>{let a=0,c=0;for(let j=Math.max(0,i-W);j<=Math.min(n-1,i+W);j++){a+=p[j][3];c++}return a/c});
+  const v=p.map((_,i)=>{const i0=Math.max(0,i-2),i1=Math.min(n-1,i+2),dt=(p[i1][0]-p[i0][0])/1000;if(dt<=0)return 0;let d=0;for(let j=i0;j<i1;j++)d+=dist(p[j],p[j+1]);return Math.min(d/dt*3.6,160)});
+  R.s=s;R.v=v;
+  const H=40,piv=[0];let dir=0,ext=0,mn=0,mx=0;
+  for(let i=1;i<n;i++){
+    if(dir===0){if(s[i]<s[mn])mn=i;if(s[i]>s[mx])mx=i;
+      if(s[i]-s[mn]>=H){if(mn>0)piv.push(mn);dir=1;ext=i}
+      else if(s[mx]-s[i]>=H){if(mx>0)piv.push(mx);dir=-1;ext=i}}
+    else if(dir===1){if(s[i]>=s[ext])ext=i;else if(s[ext]-s[i]>=H){piv.push(ext);dir=-1;ext=i}}
+    else{if(s[i]<=s[ext])ext=i;else if(s[i]-s[ext]>=H){piv.push(ext);dir=1;ext=i}}
+  }
+  if(dir!==0&&ext!==piv[piv.length-1])piv.push(ext);
+  if(piv[piv.length-1]!==n-1)piv.push(n-1);
+  for(let k=0;k<piv.length-1;k++){
+    const a=piv[k],b=piv[k+1],dv=s[b]-s[a];if(Math.abs(dv)<H)continue;
+    let d=0,top=0;for(let j=a;j<b;j++)d+=dist(p[j],p[j+1]);for(let j=a;j<=b;j++)top=Math.max(top,v[j]);
+    const o={a,b,vert:Math.abs(dv),dist:d,top,dur:(p[b][0]-p[a][0])/1000,down:dv<0};
+    (o.down?R.runs:R.lifts).push(o);R.seg.push(o);
+  }
+  R.dir=dir;return totals(R);
+}
+function totals(R){
+  const sum=(a,k)=>a.reduce((x,o)=>x+o[k],0),p=R.p;
+  R.t={runs:R.runs.length,vert:sum(R.runs,'vert'),dist:sum(R.runs,'dist'),top:R.runs.reduce((x,o)=>Math.max(x,o.top),0),
+    ski:sum(R.runs,'dur'),lift:sum(R.lifts,'dur'),liftVert:sum(R.lifts,'vert'),
+    maxAlt:R.s.length?Math.max(...R.s):null,minAlt:R.s.length?Math.min(...R.s):null,
+    dur:p.length>1?(p[p.length-1][0]-p[0][0])/1000:0};
+  return R;
+}
+//END
+const $=s=>document.querySelector(s),KEY='skitrack.days',ACT='skitrack.active';
+let days=[],rec=null,watchId=null,wake=null,lastSave=0,lastAn=0,an=null,cur={spd:null,alt:null,acc:null},view=null,tick=null;
+try{days=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){days=[]}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(days));return true}catch(e){toast('האחסון בדפדפן מלא – כדאי למחוק ימים ישנים אחרי ייצוא');return false}}
+const fmt=(x,d=0)=>(+x||0).toLocaleString('he-IL',{maximumFractionDigits:d,minimumFractionDigits:d});
+const hms=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),c=s%60;return h?`${h}:${String(m).padStart(2,'0')}`:`${m}:${String(c).padStart(2,'0')}`};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dateOf=d=>new Date(d.start).toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('s');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('s'),3500)}
+function warn(m){const w=$('#warn');w.textContent=m;w.style.display=m?'block':'none'}
+
+// ---------- recording ----------
+async function lockWake(){try{if('wakeLock' in navigator)wake=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(rec&&document.visibilityState==='visible')lockWake()});
+function start(resumeId){
+  if(!('geolocation' in navigator)){warn('הדפדפן הזה לא תומך ב‑GPS.');return}
+  if(resumeId){rec=days.find(d=>d.id===resumeId);if(!rec)return}
+  else{rec={id:Date.now().toString(36),name:'',start:Date.now(),pts:[]};days.unshift(rec);save()}
+  try{localStorage.setItem(ACT,rec.id)}catch(e){}
+  warn('');$('#st').textContent='מחפש אות GPS…';
+  watchId=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+  lockWake();an=analyze(rec.pts);
+  tick=setInterval(renderLive,1000);renderLive();renderList();
+}
+function stop(){
+  if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null;
+  clearInterval(tick);try{wake&&wake.release()}catch(e){}wake=null;
+  try{localStorage.removeItem(ACT)}catch(e){}
+  const d=rec;rec=null;
+  if(d&&d.pts.length<2){days=days.filter(x=>x!==d);toast('לא נקלטו נקודות, היום לא נשמר')}
+  save();renderLive();renderList();if(d&&d.pts.length>=2)openDay(d.id);
+}
+function onPos(e){
+  if(!rec)return;const c=e.coords;
+  cur={spd:c.speed!=null&&c.speed>=0?c.speed*3.6:null,alt:c.altitude,acc:c.accuracy};
+  const pt=[e.timestamp||Date.now(),+c.latitude.toFixed(6),+c.longitude.toFixed(6),c.altitude==null?null:+c.altitude.toFixed(1),Math.round(c.accuracy)];
+  const last=rec.pts[rec.pts.length-1];
+  if(!last||pt[0]-last[0]>=3000||dist(last,pt)>=10)rec.pts.push(pt);
+  if(c.altitude==null)warn('המכשיר לא מחזיר גובה, ולכן אי אפשר לזהות ירידות. נסה לצאת לשטח פתוח.');
+  if(Date.now()-lastSave>15000){save();lastSave=Date.now()}
+}
+function onErr(e){
+  if(e.code===1)warn('אין הרשאת מיקום. צריך לאשר גישה למיקום לדפדפן (ובאייפון: הגדרות ← פרטיות ← שירותי מיקום ← Safari ← "בזמן השימוש"), ולפתוח את הדף מכתובת https.');
+  else if(e.code===3)$('#st').textContent='מחכה לאות GPS…';
+  else warn('שגיאת GPS: '+e.message);
+}
+
+// ---------- live panel ----------
+function renderLive(){
+  const go=$('#go');
+  if(!rec){go.textContent='▶ התחל הקלטה';go.classList.remove('on');$('#v').textContent='0';$('#st').textContent='מוכן להקלטה';
+    let act=null;try{act=localStorage.getItem(ACT)}catch(e){}
+    $('#resume').style.display=act&&days.some(d=>d.id===act)?'block':'none';
+    const t=an?an.t:null;if(!t)setG({runs:0,vert:0,dist:0,top:0},null,0);return}
+  go.textContent='■ עצור ושמור';go.classList.add('on');$('#resume').style.display='none';
+  if(Date.now()-lastAn>5000){an=analyze(rec.pts);lastAn=Date.now()}
+  const v=an.v.length?an.v[an.v.length-1]:0,sp=cur.spd!=null?cur.spd:v;
+  $('#v').textContent=fmt(sp);
+  const acc=cur.acc!=null?` · דיוק ±${Math.round(cur.acc)} מ'`:'';
+  $('#st').textContent=(cur.acc==null?'מחפש אות GPS…':an.dir<0?'בירידה':an.dir>0?'עולה (מעלית / טיפוס)':'מקליט')+acc;
+  setG(an.t,cur.alt,(Date.now()-rec.start)/1000);
+}
+function setG(t,alt,secs){
+  $('#l-runs').textContent=fmt(t.runs);$('#l-vert').textContent=fmt(t.vert);$('#l-dist').textContent=fmt(t.dist/1000,1);
+  $('#l-top').textContent=fmt(t.top);$('#l-alt').textContent=alt==null?'–':fmt(alt);$('#l-time').textContent=hms(secs);
+}
+$('#go').onclick=()=>rec?stop():start();
+$('#resume').onclick=()=>{let a=null;try{a=localStorage.getItem(ACT)}catch(e){}if(a)start(a)};
+
+// ---------- history ----------
+function renderList(){
+  const L=$('#list');
+  if(!days.length){L.innerHTML='<p class="empty">עוד אין ימים. לוחצים "התחל הקלטה" כשמגיעים להר.</p>';return}
+  L.innerHTML=days.map(d=>{const t=analyze(d.pts).t,live=rec&&rec.id===d.id;
+    return `<button class="day" data-id="${esc(d.id)}"><strong>${esc(d.name||dateOf(d))}${live?' · מקליט עכשיו':''}</strong><span>${d.name?esc(dateOf(d))+' · ':''}<span class="n">${fmt(t.runs)}</span> ירידות · <span class="n">${fmt(t.vert)}</span> מ' · <span class="n">${fmt(t.dist/1000,1)}</span> ק"מ · שיא <span class="n">${fmt(t.top)}</span> קמ"ש</span></button>`}).join('');
+}
+$('#list').onclick=e=>{const b=e.target.closest('.day');if(b)openDay(b.dataset.id)};
+
+function openDay(id){
+  const d=days.find(x=>x.id===id);if(!d)return;view=d;const R=analyze(d.pts),t=R.t;
+  $('#det').style.display='block';$('#dtitle').textContent=dateOf(d);$('#dname').value=d.name||'';
+  $('#del').classList.remove('arm');$('#del').textContent='מחק יום';
+  const T=[[fmt(t.runs),'ירידות'],[fmt(t.vert),"מטר ירידה אנכית"],[fmt(t.dist/1000,1),'ק"מ גלישה'],[fmt(t.top),'מהירות שיא (קמ"ש)'],
+    [hms(t.ski),'זמן גלישה'],[hms(t.lift),'זמן במעליות'],[t.maxAlt==null?'–':fmt(t.maxAlt),"גובה מרבי (מ')"],[hms(t.dur),'משך היום']];
+  $('#dtot').innerHTML=T.map(([a,b])=>`<div><b class="n">${a}</b><span>${b}</span></div>`).join('');
+  $('#druns').innerHTML=R.runs.length?R.runs.map((r,i)=>`<tr><td class="n">${i+1}</td><td class="n">${fmt(r.vert)}</td><td class="n">${fmt(r.dist/1000,2)}</td><td class="n">${fmt(r.top)}</td><td class="n">${hms(r.dur)}</td></tr>`).join(''):'<tr><td colspan="5" class="empty">לא זוהו ירידות ביום הזה</td></tr>';
+  drawProf(R);$('#det').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function drawProf(R){
+  const svg=$('#prof'),W=svg.clientWidth||600,H=170,p=R.p,s=R.s;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  if(p.length<3){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" font-size="14">אין מספיק נקודות לגרף</text>`;return}
+  const t0=p[0][0],t1=p[p.length-1][0]||t0+1,lo=Math.min(...s),hi=Math.max(...s),pad=14;
+  const X=i=>((p[i][0]-t0)/(t1-t0||1))*(W-8)+4,Y=a=>H-pad-((a-lo)/(hi-lo||1))*(H-2*pad-10);
+  const path=(a,b)=>{let d='';const st=Math.max(1,Math.floor((b-a)/400));for(let i=a;i<=b;i+=st)d+=(d?'L':'M')+X(i).toFixed(1)+' '+Y(s[i]).toFixed(1);return d+'L'+X(b).toFixed(1)+' '+Y(s[b]).toFixed(1)};
+  let h=`<path d="${path(0,p.length-1)}" fill="none" stroke="var(--line)" stroke-width="3"/>`;
+  h+=R.seg.map(o=>`<path d="${path(o.a,o.b)}" fill="none" stroke="${o.down?'var(--red)':'var(--blue)'}" stroke-width="3" stroke-linejoin="round"/>`).join('');
+  h+=`<text x="${W-4}" y="12" fill="var(--mut)" font-size="12" text-anchor="start">${fmt(hi)} מ'</text><text x="${W-4}" y="${H-2}" fill="var(--mut)" font-size="12" text-anchor="start">${fmt(lo)} מ'</text>`;
+  svg.innerHTML=h;
+}
+const ro=new ResizeObserver(()=>{if(view&&$('#det').style.display==='block')drawProf(analyze(view.pts))});ro.observe($('#prof'));
+$('#dname').oninput=e=>{if(view){view.name=e.target.value.trim();save();renderList()}};
+$('#close').onclick=()=>{$('#det').style.display='none';view=null};
+$('#del').onclick=e=>{const b=e.currentTarget;if(!view)return;
+  if(rec&&rec.id===view.id){toast('קודם עוצרים את ההקלטה');return}
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='לחץ שוב כדי למחוק לצמיתות';return}
+  days=days.filter(x=>x!==view);save();view=null;$('#det').style.display='none';renderList();toast('היום נמחק')};
+$('#gpx').onclick=()=>{if(!view)return;
+  const pts=view.pts.map(q=>`<trkpt lat="${q[1]}" lon="${q[2]}">${q[3]!=null?`<ele>${q[3]}</ele>`:''}<time>${new Date(q[0]).toISOString()}</time></trkpt>`).join('\n');
+  const x=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="SkiTracker" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${esc(view.name||dateOf(view))}</name><trkseg>\n${pts}\n</trkseg></trk></gpx>`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));
+  a.download=`ski-${new Date(view.start).toISOString().slice(0,10)}.gpx`;document.body.appendChild(a);a.click();a.remove();toast('קובץ GPX נוצר')};
+
+// ---------- import / demo ----------
+$('#imp').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const doc=new DOMParser().parseFromString(await f.text(),'application/xml');
+    const tp=[...doc.getElementsByTagName('trkpt')];if(!tp.length)throw 0;let base=Date.now();
+    const pts=tp.map((q,i)=>{const tm=q.getElementsByTagName('time')[0],el=q.getElementsByTagName('ele')[0];
+      return[tm?Date.parse(tm.textContent):base+i*2000,+q.getAttribute('lat'),+q.getAttribute('lon'),el?+el.textContent:null,null]}).filter(q=>!isNaN(q[0]));
+    const d={id:Date.now().toString(36),name:f.name.replace(/\.gpx$/i,''),start:pts[0][0],pts};
+    days.unshift(d);days.sort((a,b)=>b.start-a.start);save();renderList();openDay(d.id);
+  }catch(err){toast('לא הצלחתי לקרוא את הקובץ – צריך קובץ GPX עם מסלול')}
+  e.target.value=''};
+$('#demo').onclick=()=>{
+  const pts=[];const d0=new Date();d0.setHours(9,30,0,0);let t=+d0,lat=46.53,lon=11.76,alt=1820;
+  const rnd=a=>(Math.random()-.5)*a,push=(dla,dlo,dal)=>{t+=2000;lat+=dla;lon+=dlo;alt+=dal;pts.push([t,+(lat+rnd(2e-5)).toFixed(6),+(lon+rnd(2e-5)).toFixed(6),+(alt+rnd(8)).toFixed(1),8])};
+  for(let r=0;r<7;r++){const up=480+Math.random()*260;
+    for(let i=0;i<30;i++)push(0,0,0);
+    for(let i=0;i<240;i++)push(5.6e-5,0,up/240);
+    const n=90+Math.floor(Math.random()*50),L=2600+Math.random()*1200;
+    for(let i=0;i<n;i++){const f=1+.7*Math.sin(Math.PI*i/n);push(-L/n/111000*f*.8,Math.sin(i/4)*4e-5,-up/n)}
+  }
+  const d={id:Date.now().toString(36),name:'יום לדוגמה',start:pts[0][0],pts};days.unshift(d);save();renderList();openDay(d.id)};
+
+renderList();renderLive();
+}
+</script>
+</body>
+</html>
