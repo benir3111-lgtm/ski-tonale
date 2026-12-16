@@ -1226,7 +1226,14 @@
     const m = gv.items[i], s = gv.el.querySelector(`[data-gv="${i}"]`);
     if (!s || s.dataset.on) return; s.dataset.on = 1;
     const t = thumbOf(m.media);
-    s.innerHTML = h0.isVideo(m.media) ? `<video src="${h0.esc(m.media)}#t=0.1" ${t ? `poster="${h0.esc(t)}"` : ''} controls playsinline preload="${i === gv.i ? 'metadata' : 'none'}"></video>` : `<img src="${h0.esc(m.media)}" alt="${h0.esc(m.caption || '')}" draggable="false" decoding="async">`;
+    s.innerHTML = h0.isVideo(m.media) ? `<video src="${h0.esc(m.media)}#t=0.1" ${t ? `poster="${h0.esc(t)}"` : ''} controls playsinline preload="${i === gv.i ? 'metadata' : 'none'}"></video>` : `<img src="${h0.esc(t || m.media)}" data-full="${h0.esc(m.media)}" ${FALL} alt="${h0.esc(m.caption || '')}" draggable="false">`;
+    // באייפון תמונה שעוד יורדת מוצגת חתוכה. לכן קודם הקטנה והשלמה, והמלאה מחליפה אותה רק כשהיא מוכנה כולה
+    if (t && !h0.isVideo(m.media)) {
+      const big = new Image();
+      new Promise((ok, no) => { big.onload = ok; big.onerror = no; big.src = m.media; }).then(() => {
+        const im = s.dataset.on && s.querySelector('img'); if (im && im.dataset.full === m.media) im.src = m.media;
+      }).catch(() => { /* נשארת הקטנה */ });
+    }
   }
   // תמונות וסרטונים רחוקים יוצאים מהזיכרון, אחרת אחרי עשרות החלקות האייפון מפסיק להציג
   function gvFree(i) {
