@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>המסלולים שלי</title>
+<script src="config.js?v=6"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -45,6 +46,7 @@ h2{font-size:20px;margin:28px 0 12px}
 <header id="hero"><div class="in">
   <a class="back" href="./">→ חזרה לאפליקציית הטיול</a>
   <h1>המסלולים שלי · מעקב סקי</h1>
+  <p id="who" style="margin:4px 0 0;font-size:14px;opacity:.9"></p>
   <p id="spd"><span class="n" id="v">0</span><small>קמ"ש</small></p>
   <p id="st">מוכן להקלטה</p>
   <div class="g">
@@ -109,6 +111,21 @@ th{color:var(--mut);font-weight:500;font-size:13px}
 </section>
 
 <style>
+#all .lb{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+#all .lb div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+#all .lb strong{display:block;font-size:17px}
+#all .lb span{display:block;color:var(--mut);font-size:14px}
+#all .lb .top{border-color:var(--red)}
+.cloud{font-size:13px;color:var(--mut)}
+</style>
+<section id="all">
+  <h2>המסלולים של כולם</h2>
+  <div class="lb" id="lb"></div>
+  <div id="olist" style="display:grid;gap:10px"></div>
+  <p class="cloud" id="cstat"></p>
+</section>
+
+<style>
 details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px;margin-top:24px}
 summary{cursor:pointer;font-weight:700;min-height:28px}
 details li{margin:6px 0}
@@ -122,7 +139,7 @@ details li{margin:6px 0}
     <li>אפשר להוריד את בהירות המסך למינימום כדי לחסוך סוללה, ולקחת סוללה ניידת.</li>
     <li>ירידה נספרת אחרי שירדת לפחות 40 מטר בגובה, כדי שרעש ב‑GPS לא ייחשב כירידה.</li>
     <li>אם הדף נסגר באמצע היום – פותחים אותו שוב ולוחצים "המשך את ההקלטה הפתוחה".</li>
-    <li>הנתונים נשמרים רק בטלפון הזה, בדפדפן הזה. כדי לגבות יום – "ייצוא GPX".</li>
+    <li>כל יום נשמר בטלפון וגם בענן של הטיול, כל כמה דקות בזמן ההקלטה ובסיום. אבי, ברוך ובני רואים את המסלולים של כולם.</li>
   </ul>
 </details>
 <p class="empty" style="font-size:13px;margin-top:16px">"יום לדוגמה" יוצר נתונים מדומים, רק כדי לראות איך זה נראה.</p>
@@ -170,7 +187,7 @@ function totals(R){
 }
 //END
 const $=s=>document.querySelector(s),KEY='skitrack.days',ACT='skitrack.active';
-let days=[],rec=null,watchId=null,wake=null,lastSave=0,lastAn=0,an=null,cur={spd:null,alt:null,acc:null},view=null,tick=null;
+let lastSync=0,others=[],days=[],rec=null,watchId=null,wake=null,lastSave=0,lastAn=0,an=null,cur={spd:null,alt:null,acc:null},view=null,tick=null;
 try{days=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){days=[]}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(days));return true}catch(e){toast('האחסון בדפדפן מלא – כדאי למחוק ימים ישנים אחרי ייצוא');return false}}
 const fmt=(x,d=0)=>(+x||0).toLocaleString('he-IL',{maximumFractionDigits:d,minimumFractionDigits:d});
@@ -199,7 +216,7 @@ function stop(){
   try{localStorage.removeItem(ACT)}catch(e){}
   const d=rec;rec=null;
   if(d&&d.pts.length<2){days=days.filter(x=>x!==d);toast('לא נקלטו נקודות, היום לא נשמר')}
-  save();renderLive();renderList();if(d&&d.pts.length>=2)openDay(d.id);
+  save();renderLive();renderList();if(d&&d.pts.length>=2){openDay(d.id);sync(d,1)}
 }
 function onPos(e){
   if(!rec)return;const c=e.coords;
@@ -209,6 +226,7 @@ function onPos(e){
   if(!last||pt[0]-last[0]>=3000||dist(last,pt)>=10)rec.pts.push(pt);
   if(c.altitude==null)warn('המכשיר לא מחזיר גובה, ולכן אי אפשר לזהות ירידות. נסה לצאת לשטח פתוח.');
   if(Date.now()-lastSave>15000){save();lastSave=Date.now()}
+  if(Date.now()-lastSync>240000){lastSync=Date.now();sync(rec)}
 }
 function onErr(e){
   if(e.code===1)warn('אין הרשאת מיקום. צריך לאשר גישה למיקום לדפדפן (ובאייפון: הגדרות ← פרטיות ← שירותי מיקום ← Safari ← "בזמן השימוש"), ולפתוח את הדף מכתובת https.');
@@ -245,11 +263,14 @@ function renderList(){
   L.innerHTML=days.map(d=>{const t=analyze(d.pts).t,live=rec&&rec.id===d.id;
     return `<button class="day" data-id="${esc(d.id)}"><strong>${esc(d.name||dateOf(d))}${live?' · מקליט עכשיו':''}</strong><span>${d.name?esc(dateOf(d))+' · ':''}<span class="n">${fmt(t.runs)}</span> ירידות · <span class="n">${fmt(t.vert)}</span> מ' · <span class="n">${fmt(t.dist/1000,1)}</span> ק"מ · שיא <span class="n">${fmt(t.top)}</span> קמ"ש</span></button>`}).join('');
 }
-$('#list').onclick=e=>{const b=e.target.closest('.day');if(b)openDay(b.dataset.id)};
+$('#list').onclick=$('#olist').onclick=e=>{const b=e.target.closest('.day');if(b)openDay(b.dataset.id)};
 
-function openDay(id){
-  const d=days.find(x=>x.id===id);if(!d)return;view=d;const R=analyze(d.pts),t=R.t;
-  $('#det').style.display='block';$('#dtitle').textContent=dateOf(d);$('#dname').value=d.name||'';
+async function openDay(id){
+  const d=days.find(x=>x.id===id)||others.find(x=>x.id===id);if(!d)return;
+  if(d.cloud&&!d.pts){toast('טוען את המסלול…');try{const r=await fetch(d.url);if(!r.ok)throw 0;d.pts=await r.json()}catch(e){toast('המסלול לא נטען. בדוק את החיבור');return}}
+  view=d;const R=analyze(d.pts),t=R.t;
+  $('#det').style.display='block';$('#dtitle').textContent=(d.cloud?d.by+' · ':'')+dateOf(d);$('#dname').value=d.name||'';
+  $('#dname').readOnly=!!d.cloud;$('#del').style.display=d.cloud?'none':'';
   $('#del').classList.remove('arm');$('#del').textContent='מחק יום';
   const T=[[fmt(t.runs),'ירידות'],[fmt(t.vert),"מטר ירידה אנכית"],[fmt(t.dist/1000,1),'ק"מ גלישה'],[fmt(t.top),'מהירות שיא (קמ"ש)'],
     [hms(t.ski),'זמן גלישה'],[hms(t.lift),'זמן במעליות'],[t.maxAlt==null?'–':fmt(t.maxAlt),"גובה מרבי (מ')"],[hms(t.dur),'משך היום']];
@@ -269,12 +290,13 @@ function drawProf(R){
   svg.innerHTML=h;
 }
 const ro=new ResizeObserver(()=>{if(view&&$('#det').style.display==='block')drawProf(analyze(view.pts))});ro.observe($('#prof'));
-$('#dname').oninput=e=>{if(view){view.name=e.target.value.trim();save();renderList()}};
+$('#dname').oninput=e=>{if(view&&!view.cloud){view.name=e.target.value.trim();view.synced=0;save();renderList()}};
+$('#dname').onchange=()=>{if(view&&!view.cloud)sync(view)};
 $('#close').onclick=()=>{$('#det').style.display='none';view=null};
 $('#del').onclick=e=>{const b=e.currentTarget;if(!view)return;
   if(rec&&rec.id===view.id){toast('קודם עוצרים את ההקלטה');return}
   if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='לחץ שוב כדי למחוק לצמיתות';return}
-  days=days.filter(x=>x!==view);save();view=null;$('#det').style.display='none';renderList();toast('היום נמחק')};
+  cloudDel(view);days=days.filter(x=>x!==view);save();view=null;$('#det').style.display='none';renderList();toast('היום נמחק')};
 $('#gpx').onclick=()=>{if(!view)return;
   const pts=view.pts.map(q=>`<trkpt lat="${q[1]}" lon="${q[2]}">${q[3]!=null?`<ele>${q[3]}</ele>`:''}<time>${new Date(q[0]).toISOString()}</time></trkpt>`).join('\n');
   const x=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="SkiTracker" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${esc(view.name||dateOf(view))}</name><trkseg>\n${pts}\n</trkseg></trk></gpx>`;
@@ -289,7 +311,7 @@ $('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
     const pts=tp.map((q,i)=>{const tm=q.getElementsByTagName('time')[0],el=q.getElementsByTagName('ele')[0];
       return[tm?Date.parse(tm.textContent):base+i*2000,+q.getAttribute('lat'),+q.getAttribute('lon'),el?+el.textContent:null,null]}).filter(q=>!isNaN(q[0]));
     const d={id:Date.now().toString(36),name:f.name.replace(/\.gpx$/i,''),start:pts[0][0],pts};
-    days.unshift(d);days.sort((a,b)=>b.start-a.start);save();renderList();openDay(d.id);
+    days.unshift(d);days.sort((a,b)=>b.start-a.start);save();renderList();openDay(d.id);sync(d,1);
   }catch(err){toast('לא הצלחתי לקרוא את הקובץ – צריך קובץ GPX עם מסלול')}
   e.target.value=''};
 $('#demo').onclick=()=>{
@@ -301,7 +323,55 @@ $('#demo').onclick=()=>{
     const n=90+Math.floor(Math.random()*50),L=2600+Math.random()*1200;
     for(let i=0;i<n;i++){const f=1+.7*Math.sin(Math.PI*i/n);push(-L/n/111000*f*.8,Math.sin(i/4)*4e-5,-up/n)}
   }
-  const d={id:Date.now().toString(36),name:'יום לדוגמה',start:pts[0][0],pts};days.unshift(d);save();renderList();openDay(d.id)};
+  const d={id:Date.now().toString(36),name:'יום לדוגמה',start:pts[0][0],pts,demo:1};days.unshift(d);save();renderList();openDay(d.id)};
+
+// ---------- ענן הטיול ----------
+const C=window.APP_CONFIG||{},HD={apikey:C.supabaseKey,Authorization:'Bearer '+C.supabaseKey};
+const lsg=k=>{try{return localStorage.getItem(k)||''}catch(e){return''}};
+const SECRET=lsg('ski-trip-key:ski-tonale'),ME=lsg('ski-trip-me:ski-tonale');
+let TRIP='';
+async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,32)}
+async function rpc(fn,body){const r=await fetch(`${C.supabaseUrl}/rest/v1/rpc/${fn}`,{method:'POST',headers:{...HD,'Content-Type':'application/json'},body:JSON.stringify({secret:SECRET,...body})});if(!r.ok)throw new Error('rpc '+r.status);const x=await r.text();return x?JSON.parse(x):null}
+const cs=m=>{$('#cstat').textContent=m};
+const busy=new Set();
+async function sync(d,loud){
+  if(!SECRET||!TRIP||!d||d.demo||d.pts.length<2||busy.has(d.id))return;
+  if(d.synced===d.pts.length&&d.syncName===(d.name||''))return;
+  busy.add(d.id);const n=d.pts.length;
+  try{
+    const path=`${TRIP}/trk-${d.id}-${Date.now().toString(36)}.json`;
+    const up=await fetch(`${C.supabaseUrl}/storage/v1/object/ski-trip/${path}`,{method:'POST',headers:{...HD,'Content-Type':'application/json'},body:JSON.stringify(d.pts.slice(0,n))});
+    if(!up.ok)throw new Error('upload '+up.status);
+    const t=analyze(d.pts.slice(0,n)).t;
+    await rpc('ski_save',{p_id:'trk-'+d.id,p_tbl:'tracks',p_data:{by:ME||'',name:d.name||'',start:d.start,n,url:`${C.supabaseUrl}/storage/v1/object/public/ski-trip/${path}`,
+      sum:{runs:t.runs,vert:Math.round(t.vert),dist:Math.round(t.dist),top:Math.round(t.top),ski:Math.round(t.ski),lift:Math.round(t.lift),maxAlt:t.maxAlt==null?null:Math.round(t.maxAlt),dur:Math.round(t.dur)}}});
+    d.synced=n;d.syncName=d.name||'';save();if(loud)toast('נשמר גם בענן של הטיול');cs('נשמר בענן '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}));
+  }catch(e){cs('לא נשמר בענן עכשיו (אין קליטה?). ננסה שוב אוטומטית.')}
+  finally{busy.delete(d.id)}
+}
+async function cloudDel(d){if(!SECRET||!d||d.demo)return;try{await rpc('ski_delete',{p_id:'trk-'+d.id})}catch(e){}}
+function renderAll(){
+  const mine=new Set(days.map(d=>d.id));
+  const rows=others.filter(o=>!mine.has(o.id));
+  // טבלת כולם, כולל הימים שלי מהענן
+  const per={};for(const o of others){const p=per[o.by||'?']||(per[o.by||'?']={days:0,runs:0,vert:0,dist:0,top:0});p.days++;p.runs+=o.sum.runs;p.vert+=o.sum.vert;p.dist+=o.sum.dist;p.top=Math.max(p.top,o.sum.top)}
+  const names=Object.keys(per).sort((a,b)=>per[b].vert-per[a].vert);
+  $('#lb').innerHTML=names.map((k,i)=>{const p=per[k];return`<div class="${i===0&&names.length>1?'top':''}"><strong>${esc(k)}</strong><span><span class="n">${fmt(p.vert)}</span> מ' ירידה · <span class="n">${fmt(p.runs)}</span> ירידות</span><span><span class="n">${fmt(p.dist/1000,1)}</span> ק"מ · שיא <span class="n">${fmt(p.top)}</span> קמ"ש</span></div>`}).join('');
+  $('#olist').innerHTML=rows.length?rows.map(d=>{const t=d.sum;return`<button class="day" data-id="${esc(d.id)}"><strong>${esc(d.by||'')} · ${esc(d.name||dateOf(d))}</strong><span>${d.name?esc(dateOf(d))+' · ':''}<span class="n">${fmt(t.runs)}</span> ירידות · <span class="n">${fmt(t.vert)}</span> מ' · <span class="n">${fmt(t.dist/1000,1)}</span> ק"מ · שיא <span class="n">${fmt(t.top)}</span> קמ"ש</span></button>`}).join(''):(names.length?'':'<p class="empty">עוד אף אחד לא שמר מסלול. מה שתקליטו יופיע כאן.</p>');
+}
+async function loadAll(){
+  if(!SECRET)return;
+  try{const recs=await rpc('ski_list',{});others=(recs||[]).filter(r=>r.tbl==='tracks'&&r.data&&r.data.sum).map(r=>({...r.data,id:r.id.replace(/^trk-/,''),cloud:1})).sort((a,b)=>b.start-a.start);renderAll()}
+  catch(e){cs('לא הצלחתי לטעון את המסלולים של כולם. בדוק את החיבור.')}
+}
+(async()=>{
+  if(!SECRET){$('#all').style.display='none';$('#who').textContent='פתחו את הדף מתוך אפליקציית הטיול כדי לשמור בענן';return}
+  $('#who').textContent=ME?`מקליט בתור ${ME}`:'';
+  TRIP=await sha(SECRET);
+  for(const d of days)if(!(rec&&rec.id===d.id))await sync(d);
+  await loadAll();
+  setInterval(()=>{if(document.visibilityState==='visible'){loadAll();for(const d of days)if(!(rec&&rec.id===d.id))sync(d)}},60000);
+})();
 
 renderList();renderLive();
 }
