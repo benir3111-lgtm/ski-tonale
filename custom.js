@@ -385,6 +385,27 @@
       }).join('')}
     </section>`;
   }
+  // כמה הטיול עלה לכל אחד: החלק שלו בכל הוצאה, כולל הוצאות אישיות, לא משנה מי שילם
+  function costHtml(h, rt) {
+    const P = h.people, toIls = (n, c) => c === '₪' ? n : c === '$' ? n * rt.usd : n * rt.rate;
+    const m = n => `<span class="ltr">${h.esc(h.money(Math.round(n), '₪'))}</span>`;
+    const c = Object.fromEntries(P.map(p => [p, { sum: 0, items: [], own: 0 }]));
+    for (const e of h.rows.expenses || []) {
+      const a = +e.amount || 0; if (!a) continue;
+      // הוצאה אישית פרטית: רק מי ששילם רואה אותה, והיא מוצגת לו בנפרד
+      if (e.split === 'הוצאה אישית') { if (c[e.payer]) c[e.payer].own += toIls(a, e.currency || '€'); continue; }
+      const out = shares(e, P).out, cur = e.currency || '€';
+      for (const p of P) if (out[p] >= 0.005) { const v = toIls(out[p], cur); c[p].sum += v; c[p].items.push({ what: e.what || 'הוצאה', v }); }
+    }
+    const total = P.reduce((n, p) => n + c[p].sum, 0), me = h.me();
+    return `<section class="card set persons"><h3>כמה הטיול עלה לכל אחד</h3>
+      <p class="muted">החלק של כל אחד בכל ההוצאות, לא משנה מי שילם. הכל בשקלים. הוצאות אישיות כל אחד רואה רק אצלו.</p>
+      ${[...P].sort((a, b) => (b === me) - (a === me) || c[b].sum - c[a].sum).map(p => `<div class="person"><b>${h.esc(p)}</b><ul>
+        <li class="person__end"><span>החלק שלו בהוצאות המשותפות</span>${m(c[p].sum)}</li>${p === me && c[p].own >= 1 ? `<li><span>ועוד ההוצאות האישיות שלך</span>${m(c[p].own)}</li><li class="person__end"><span>סך הכול עלה לך</span>${m(c[p].sum + c[p].own)}</li>` : ''}</ul>
+        <details><summary>על מה?</summary><ul>${c[p].items.sort((a, b) => b.v - a.v).map(i => `<li><span>${h.esc(i.what)}</span>${m(i.v)}</li>`).join('')}</ul></details></div>`).join('')}
+      <p class="muted pair__rate">כל ההוצאות המשותפות ביחד: ${m(total)}. לפי ${rt.rate.toFixed(3)} ₪ ליורו, נכון ל-${h.esc(ilsDay(rt.date))}. מה שלא נרשם בהוצאות (כמו טיסות שלא הוזנו) לא נכלל.</p>
+    </section>`;
+  }
   // במסך החשבון השער מתרענן ברקע
   const rateRefresh = async () => {
     if (!location.hash.startsWith('#/x/balance')) return;
@@ -423,6 +444,7 @@
     const shown = rt ? `${personsHtml(h, rt)}<details class="by-cur"><summary>כמה כל אחד שילם, לפי מטבע</summary>${blocks}</details>` : blocks;
     return `${h.top('חשבון', 'הכל מתחלק שווה בשווה')}
       <section class="card mine mine--${mineTone}"><small>המצב שלך</small><b>${mineTxt}</b></section>
+      ${any && rt ? costHtml(h, rt) : ''}
       ${any ? pairsHtml(h, rt) : ''}
       ${any ? shown : `<div class="empty" style="margin-top:14px"><b>עוד אין הוצאות</b>כל הוצאה שמישהו מוסיף נכנסת לחשבון, ופה רואים מי חייב למי.<div class="btn-row" style="justify-content:center"><a class="btn btn--primary" href="#/t/expenses/new">${h.icon('plus')}הוצאה ראשונה</a></div></div>`}
       ${tr.length ? `<section class="section"><div class="section__head"><h2>העברות שבוצעו</h2></div><div class="list">${tr.map(t => `<div class="item"><span class="item__av">${h.icon('check')}</span><span class="item__main"><b>${h.esc(t.from)} העביר ל${h.esc(t.to)}</b><small>${h.esc(h.relDay(t.created_at))}</small></span><span class="item__end"><span class="money ltr">${h.esc(h.money(t.amount, t.currency))}</span><button class="link-btn" data-unpay="${h.esc(t.id)}">ביטול</button></span></div>`).join('')}</div></section>` : ''}
