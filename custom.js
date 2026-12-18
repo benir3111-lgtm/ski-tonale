@@ -1080,6 +1080,8 @@
     const days = list.filter(c => c.key.length === 10 && c.items.length).length;
     const counts = h.people.map(p => [p, media.filter(m => m.by === p).length]);
     const cover = media.find(m => !h.isVideo(m.media));
+    // הסרט של כל הטיול מוצג ראשון, בגדול, מעל הכל
+    const film = media.find(m => m.id === 'recap-trip');
     const today = isoDay(new Date());
     const chapterHtml = c => {
       const future = c.key.length === 10 && c.key > today;
@@ -1097,6 +1099,7 @@
           ${media.length ? `<button class="btn btn--primary" data-show="0">▶ סרט הטיול</button>` : ''}
         </div>
       </section>
+      ${film ? `<a class="tile album-film" href="#/t/memories/${h.esc(film.id)}" style="aspect-ratio:4/5;margin:14px 0 6px;border-radius:20px;box-shadow:0 10px 30px rgb(0 0 0 / .18)">${thumbOf(film.media) ? `<img src="${h.esc(thumbOf(film.media))}" alt="" decoding="async" onerror="this.remove()">` : ''}<span class="tile__play" style="inset:50% auto auto 50%;transform:translate(-50%,-50%);width:74px;height:74px;font-size:28px;background:rgb(255 90 31 / .92)">▶</span><span class="tile__tag" style="font-size:16px;padding:8px 14px;inset:auto 12px 12px 12px;text-align:center">${h.esc(film.caption || 'הסרט של כל הטיול')}</span></a>` : ''}
       <label class="upload-many card">${h.icon('image')}<span><b>העלאת תמונות וסרטונים</b><small>בוחרים מהגלריה כמה שרוצים בבת אחת. הם מסתדרים לבד לפי יום הצילום. סרטון: עד 50MB.</small></span><input type="file" accept="image/*,video/*" multiple data-many hidden></label>
       <div class="pick-row pick-row--big"><label class="btn btn--ghost">${h.icon('camera')}צילום תמונה<input type="file" accept="image/*" capture="environment" data-many hidden></label><label class="btn btn--ghost">${h.icon('video')}צילום סרטון<input type="file" accept="video/*" capture="environment" data-many hidden></label></div>
       <section class="card guest-card"><b>קישור לאורחים</b><p>המשפחה והחברים רואים רק את התמונות והסרטונים מכאן, בלי אפשרות להוריד. כל אורח נכנס רק אחרי שאחד מכם אישר אותו.</p><div class="btn-row"><button class="btn btn--primary" data-guest="share">${h.icon('plus')}שליחה לקבוצה</button><button class="btn btn--ghost" data-guest="copy">העתקה</button><button class="btn btn--ghost" data-guest="open">הצצה</button><a class="btn btn--ghost" href="#/x/guests">${h.icon('users')}${waitCount() ? `ממתינים לאישור · ${waitCount()}` : `אורחים${guestCount() ? ` · ${guestCount()}` : ''}`}</a><a class="btn btn--ghost" href="#/x/gnotes">${h.icon('chat')}הערות האורחים${gnotesCount() ? ` · ${gnotesCount()}` : ''}</a></div></section>
