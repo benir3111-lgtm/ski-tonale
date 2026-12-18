@@ -44,6 +44,9 @@
     .play { position: absolute; inset: 0; display: grid; place-items: center; }
     .play svg { width: 54px; height: 54px; padding: 13px; border-radius: 50%; background: rgb(255 255 255 / .92); }
     .new { position: absolute; top: 8px; inset-inline-start: 8px; background: var(--sun); font-weight: 800; font-size: 14px; line-height: 1; padding: 6px 10px; border-radius: 999px; }
+    .t.film { width: 100%; aspect-ratio: 4 / 5; border-radius: 24px; margin: 16px 0 6px; box-shadow: 0 12px 30px rgb(10 14 24 / .2); }
+    .t.film .play svg { width: 76px; height: 76px; padding: 20px; }
+    .t.film .cap { font-size: 19px; padding: 40px 16px 14px; text-align: center; }
     .cap { position: absolute; inset: auto 0 0; padding: 30px 12px 10px; text-align: start; color: #fff; font-weight: 700; background: linear-gradient(transparent, rgb(10 14 24 / .8)); }
     .msg { text-align: center; padding: 90px 20px; } .msg h2 { font-size: 30px; margin-bottom: 10px; } .msg button { margin-top: 18px; padding: 13px 26px; border-radius: 999px; background: var(--text); color: #fff; font-weight: 800; }
     .view { position: fixed; inset: 0; z-index: 9; background: #0b0d14; color: #fff; display: none; grid-template-rows: auto minmax(0, 1fr) auto; touch-action: pan-y pinch-zoom; }
@@ -145,11 +148,14 @@ img,video{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-
     const names = feed.people.map(esc).join(', ').replace(/, ([^,]*)$/, ' ו$1');
     const fresh = x => seen && +new Date(x.up) > seen;
     const num = list.filter(fresh).length;
+    // הסרט של כל הטיול: ראשון ובגדול, לפני הימים
+    const film = list.find(x => x.id === 'recap-trip');
     app.innerHTML = `<div class="hero">${cover ? `<img src="${esc(ROOT + cover.f)}" alt="">` : ''}<div><span class="now">${now}</span><h1>${esc(feed.name)}</h1><p>${names} בשלג, בפאסו דל טונלה. כל התמונות והסרטונים, ישר מהטיול.</p></div></div>
       <div class="live"><span><b>${list.length - vids}</b> תמונות · <b>${vids}</b> ${vids === 1 ? 'סרטון' : 'סרטונים'}${num ? ` · <b>${num} חדשים מאז הביקור הקודם</b>` : ''}</span><span>עודכן ${lastUp.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })} ב-${lastUp.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</span></div>
+      ${film ? `<button class="t film" data-i="${list.indexOf(film)}" aria-label="סרטון: ${esc(film.c)}">${small(film) ? `<img src="${esc(small(film))}" alt="">` : ''}${PLAY}<span class="cap">${esc(film.c || 'הסרט של כל הטיול')}</span></button>` : ''}
       ${days.map(([k, xs]) => { const i = Math.round((D(k) - from) / DAY) + 1, t = i < 1 ? 'לפני הטיול' : i > total ? 'אחרי הטיול' : `יום ${i}`;
         // סרטון עם כותרת ראשון וגדול, ואחריו לפי שעה
-        const star = xs.find(x => isV(x) && x.c), show = star ? [star, ...xs.filter(x => x !== star)] : xs;
+        const star = xs.find(x => isV(x) && x.c && x !== film), show = star ? [star, ...xs.filter(x => x !== star)] : xs;
         return `<section><div class="head"><h2>${t}</h2><small>${NAMES[D(k).getDay()]}, ${D(k).getDate()}.${D(k).getMonth() + 1}</small></div><div class="grid">${show.map(x => `<button class="t" data-i="${list.indexOf(x)}" aria-label="${isV(x) ? 'סרטון' : 'תמונה'}${x.c ? ': ' + esc(x.c) : ''}">${small(x) ? `<img src="${esc(small(x))}" alt="" loading="lazy">` : ''}${isV(x) ? PLAY : ''}${fresh(x) ? '<span class="new">חדש</span>' : ''}${x.c && x === show[0] ? `<span class="cap">${esc(x.c)}</span>` : ''}</button>`).join('')}</div></section>`; }).join('')}
       <section class="wall"><div class="head"><h2>צחוקים והערות</h2><small id="wallc"></small></div>${form('')}<div class="notes" id="notes"></div></section>
       <footer>הדף מתעדכן לבד. שמרו את הקישור וחזרו לראות מה חדש.${get(NAME) ? `<br>נכנסתם בשם ${esc(get(NAME))} · <button data-rename>שינוי</button>` : ''}</footer>`;

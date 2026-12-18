@@ -1,6 +1,6 @@
 // שומר את קבצי המערכת בטלפון, כדי שהיא תיפתח מהר גם עם קליטה חלשה.
 // הנתונים עצמם תמיד מגיעים מהענן.
-const CACHE = 'ski-tonale-v77';
+const CACHE = 'ski-tonale-v78';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'blueprint.js', 'config.js', 'custom.js', 'push.js', 'guest-pub.js', 'track.html', 'slopes-map.js', 'maplibre.js', 'maplibre.css', 'icon.svg', 'icon-512.png', 'manifest.webmanifest'];
 
 const PREF = 'ski-pref'; // בחירות של הטלפון הזה, נשארות גם אחרי עדכון גרסה
